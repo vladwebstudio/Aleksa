@@ -1618,6 +1618,83 @@ function critSwitch(view, onPick){
     btn("normal","Звичайний аналіз","Базова оцінка за скриптом"),
     btn("critic","Критик","Суворий розбір: біль, закриття, помилки"));
 }
+// ===== Тест «Новий аналіз» (v2) =====
+function v2Switch(view, onPick){
+  const btn = (key, title, sub) => el("button",{type:"button", onclick:()=>onPick(key),
+      style:"flex:1;min-width:0;text-align:left;cursor:pointer;padding:10px 14px;border-radius:12px;border:2px solid "+(view===key?"var(--brand)":"var(--border)")+";background:"+(view===key?"var(--brand)":"var(--surface)")+";color:"+(view===key?"#fff":"inherit")+";"},
+    el("div",{style:"font-weight:700;font-size:14px;"}, title),
+    el("div",{style:"font-size:12px;opacity:.8;margin-top:2px;"}, sub));
+  return el("div",{style:"display:flex;gap:10px;margin:0 0 var(--s-4);"},
+    btn("new","Новий аналіз","Висновки й що додати"),
+    btn("old","Старий аналіз","Як було раніше"));
+}
+function v2Summary(d, jump, tcl, scoreRingFn){
+  const v = d.v2 || {};
+  const pill = (txt, kind) => { const col = {good:["#1b7f46","#e6f5ec"], mid:["#9a6a00","#fff4d6"], bad:["#b3261e","#fdeceb"], neutral:["#555","#eee"]}[kind||"neutral"];
+    return el("span",{style:"display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;color:"+col[0]+";background:"+col[1]+";white-space:nowrap;"}, txt); };
+  const YN = { yes:["ТАК","good"], partial:["ЧАСТКОВО","mid"], no:["НІ","bad"] };
+  const card = (title, ...kids) => el("div",{class:"cv-card"}, el("div",{class:"cv-card__title"}, title), ...kids.filter(Boolean));
+  const row = (kids) => el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;background:var(--surface-2);font-size:13.5px;line-height:1.55;"}, ...kids.filter(Boolean));
+  const why = v.why || {};
+  const share = (why.share==null) ? null : Math.max(0, Math.min(100, why.share));
+  const CLS = { easy:"легко", medium:"середньо", hard:"важко" };
+  const st = v.stages || [];
+  const rated = st.filter(x => x.status==="scored");
+  const cl = v.closing || {};
+  const part = (label, x) => x ? el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;border-left:5px solid "+((YN[x.v]||YN.partial)[1]==="good"?"var(--success)":((YN[x.v]||YN.partial)[1]==="bad"?"var(--danger)":"var(--warn)"))+";background:var(--surface-2);"},
+      el("div",{style:"display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;"}, el("b",{style:"font-size:14px;"}, label), pill((YN[x.v]||YN.partial)[0], (YN[x.v]||YN.partial)[1])),
+      x.text ? el("div",{style:"margin-top:5px;font-size:13.5px;line-height:1.55;"}, ...tcl(x.text)) : null) : null;
+  return el("div",{},
+    el("div",{class:"cv-card"},
+      el("div",{style:"display:flex;gap:16px;align-items:center;flex-wrap:wrap;"},
+        v.score!=null ? el("div",{style:"text-align:center;"}, el("div",{class:"cv-crit-cell__name"}, "Оцінка"), scoreRingFn(v.score, 64)) : null,
+        el("div",{style:"flex:1;min-width:220px;"},
+          v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, pill(v.type.label, v.type.kind||"good")) : null,
+          el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))))),
+    card("Чому не закрилась",
+      why.main ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(why.main)) : null,
+      ...(why.reasons||[]).map(r => row([ el("b",{}, r.title+": "), ...tcl(r.text||"") ])),
+      share!=null ? el("div",{style:"margin:10px 0;"},
+        el("div",{style:"display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"}, el("span",{}, "Провина менеджера"), el("b",{}, share+"%")),
+        el("div",{style:"height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden;"}, el("div",{style:"height:100%;width:"+share+"%;background:"+(share>=60?"var(--danger)":(share>=35?"var(--warn)":"var(--success)"))+";"}))) : null,
+      el("div",{style:"font-size:13.5px;"}, el("b",{}, "Закрити в цей день було: "), CLS[why.closability] || "—"),
+      why.closable_note ? el("div",{style:"margin-top:4px;font-size:13.5px;line-height:1.55;"}, ...tcl(why.closable_note)) : null),
+    card("Що додати наступного разу",
+      ...(v.add||[]).map((x,i) => el("div",{style:"margin:0 0 10px;padding:10px 12px;border-radius:8px;background:var(--surface-2);font-size:13.5px;line-height:1.55;"},
+        el("div",{style:"font-weight:700;"}, (i+1)+". "+x.what),
+        x.when ? el("div",{class:"muted small",style:"margin-top:2px;"}, ...tcl("Де: "+x.when)) : null,
+        x.say ? critFix(x.say, tcl) : null))),
+    el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--s-4);"},
+      card("Що спрацювало", ...(v.worked||[]).map(x => el("div",{style:"margin:0 0 8px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--success);background:var(--success-soft);font-size:13.5px;line-height:1.55;"},
+        el("div",{}, ...tcl(x.text)), x.effect ? el("div",{class:"muted small",style:"margin-top:3px;"}, "Реакція: ", ...tcl(x.effect)) : null))),
+      card("Що ослабило", ...(v.hurt||[]).map(x => el("div",{style:"margin:0 0 8px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--danger);background:var(--danger-soft);font-size:13.5px;line-height:1.55;"},
+        el("div",{}, ...tcl(x.text)), x.effect ? el("div",{class:"muted small",style:"margin-top:3px;"}, "Реакція: ", ...tcl(x.effect)) : null)))),
+    v.client ? card("Клієнтка",
+      row([ el("b",{}, "Розкрилась: "), pill((YN[v.client.opened]||YN.partial)[0], (YN[v.client.opened]||YN.partial)[1]), " ", ...tcl(v.client.opened_text||"") ]),
+      row([ el("b",{}, "Отримала заряд: "), pill((YN[v.client.energy]||YN.partial)[0], (YN[v.client.energy]||YN.partial)[1]), " ", ...tcl(v.client.energy_text||"") ])) : null,
+    (v.pains && v.pains.length) ? card("Карта болей",
+      v.pains_verdict ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(v.pains_verdict)) : null,
+      ...v.pains.map(p => el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;background:var(--surface-2);"},
+        el("div",{style:"font-weight:700;font-size:14px;margin-bottom:6px;"}, ...tcl(p.text)),
+        el("div",{style:"display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;align-items:center;"},
+          el("span",{}, "Виявив: ", pill((YN[p.found]||YN.no)[0], (YN[p.found]||YN.no)[1])),
+          el("span",{}, "Розкопав: ", pill((YN[p.deepened]||YN.no)[0], (YN[p.deepened]||YN.no)[1])),
+          el("span",{}, "Використав у пропозиції: ", pill((YN[p.used]||YN.no)[0], (YN[p.used]||YN.no)[1]))),
+        p.note ? el("div",{style:"margin-top:6px;font-size:13px;line-height:1.5;"}, ...tcl(p.note)) : null))) : null,
+    card("Закриття",
+      cl.verdict ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(cl.verdict)) : null,
+      part("Запропонував оплату чи бронь", cl.offered),
+      part("Відпрацював сумнів і «подумаю»", cl.objection),
+      part("Зафіксував наступний крок", cl.next)),
+    st.length ? card("Оцінка за етапами",
+      el("div",{class:"muted xs",style:"margin-bottom:8px;"}, rated.length+" з "+st.length+" етапів оцінено; етап, який не був потрібен у цій розмові, не оцінюється"),
+      ...st.map(x => el("div",{style:"display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border);"},
+        el("div",{style:"flex:0 0 52px;"}, x.status==="scored" ? scoreRingFn(x.score, 44) : el("div",{class:"score-ring score-ring--na",style:"width:44px;height:44px;"}, el("span",{class:"score-ring__text"},"—"))),
+        el("div",{style:"flex:1;min-width:0;"},
+          el("div",{style:"font-weight:700;font-size:14px;"}, x.name, x.status==="scored" && x.weight ? el("span",{class:"muted xs",style:"font-weight:400;"}, "  · складає "+x.weight+"%") : null,
+            x.status==="not_needed" ? el("span",{style:"margin-left:8px;"}, pill("НЕ ПОТРІБЕН У ЦІЙ РОЗМОВІ","neutral")) : null),
+          x.why ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-top:2px;"}, ...tcl(x.why)) : null)))) : null);
+}
 // Вкладка «Підсумок» у вигляді критика
 function criticSummary(d, jump, tcl, scoreRingFn){
   const c = d.critic;
@@ -4906,7 +4983,7 @@ function renderCallDetail(root, callId){
       if (a.client && typeof a.client==="object") d.client = { readiness: (a.client.readiness!=null ? Number(a.client.readiness) : null), profile: a.client.profile||"" };
       if (a.outcome) d.outcome = a.outcome;
       d.blame = (a.format==="qualification" && a.blame) ? a.blame : null;
-      d.testMode = a.testMode || null; d.critic = (a.critic && typeof a.critic==="object") ? a.critic : null; d.criticError = a.criticError || "";
+      d.v2 = (a.v2 && typeof a.v2==="object") ? a.v2 : null; d.testMode = a.testMode || null; d.critic = (a.critic && typeof a.critic==="object") ? a.critic : null; d.criticError = a.criticError || "";
     } catch(ex){ console.warn("analysis load:", ex); }
   }
   Promise.all([loadRealTranscript(), loadRealAnalysis()]).then(()=>{
@@ -5038,6 +5115,12 @@ function renderCallDetail(root, callId){
   // Tab content
   function renderTab(){
     const t = callDetailState.tab;
+    // Тест «Новий аналіз» (v2): копія розмови з новим форматом підсумку
+    if (d.testMode==="new" && d.v2 && !viewOnly && !isAdminMeeting && t==="summary"){
+      if (callDetailState.v2For !== callId){ callDetailState.v2For = callId; callDetailState.v2view = "new"; }
+      const sw2 = v2Switch(callDetailState.v2view, v => { callDetailState.v2view = v; content.replaceChildren(renderTab()); });
+      return el("div",{}, sw2, callDetailState.v2view==="new" ? v2Summary(d, jumpToTranscript, tcLinks, scoreRing) : renderTabBase());
+    }
     // Тест: розмова має розбір критика → дві плашки зверху («Звичайний аналіз» / «Критик»)
     if (!(d.testMode==="critic" && !viewOnly && !isAdminMeeting && (t==="summary" || t==="weak"))) return renderTabBase();
     if (callDetailState.viewFor !== callId){ callDetailState.viewFor = callId; callDetailState.view = "normal"; }

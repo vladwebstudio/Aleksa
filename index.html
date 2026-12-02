@@ -1623,7 +1623,7 @@ function v2Pill(txt, kind){
   const col = {good:["#1b7f46","#e6f5ec"], mid:["#9a6a00","#fff4d6"], bad:["#b3261e","#fdeceb"], neutral:["#555","#eee"]}[kind||"neutral"];
   return el("span",{style:"display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;color:"+col[0]+";background:"+col[1]+";white-space:nowrap;"}, txt);
 }
-const V2_YN = { yes:["ТАК","good"], partial:["ЧАСТКОВО","mid"], no:["НІ","bad"] };
+const V2_YN = { yes:["ТАК","good"], partial:["ЧАСТКОВО","mid"], no:["НІ","bad"], na:["НЕ ТРЕБА","neutral"] };
 function v2Card(title, ...kids){ return el("div",{class:"cv-card"}, el("div",{class:"cv-card__title"}, title), ...kids.filter(Boolean)); }
 function v2Row(kids){ return el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;background:var(--surface-2);font-size:13.5px;line-height:1.55;"}, ...kids.filter(Boolean)); }
 // Вкладка «Клієнт»: розкритість і карта болей (вгорі, над профілем)
@@ -1644,17 +1644,11 @@ function v2ClientBlocks(d, jump, tcl){
         p.note ? el("div",{style:"margin-top:6px;font-size:13px;line-height:1.5;"}, ...tcl(p.note)) : null))) : null
   ].filter(Boolean);
 }
-// Вкладка «Підсумок»
+// Вкладка «Підсумок» (коротко: що було, чого не було, що покращити)
 function v2Summary(d, jump, tcl, scoreRingFn){
-  const v = d.v2 || {}; const why = v.why || {}; const cl = v.closing || {};
+  const v = d.v2 || {}; const why = v.why || {};
   const yn = k => V2_YN[k] || V2_YN.partial;
-  const share = (why.share==null) ? null : Math.max(0, Math.min(100, why.share));
   const CLS = { easy:"легко", medium:"середньо", hard:"важко" };
-  const part = (label, x) => x ? el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;border-left:5px solid "+(yn(x.v)[1]==="good"?"var(--success)":(yn(x.v)[1]==="bad"?"var(--danger)":"var(--warn)"))+";background:var(--surface-2);"},
-      el("div",{style:"display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;"}, el("b",{style:"font-size:14px;"}, label), v2Pill(yn(x.v)[0], yn(x.v)[1])),
-      x.text ? el("div",{style:"margin-top:5px;font-size:13.5px;line-height:1.55;"}, ...tcl(x.text)) : null) : null;
-  const sideCard = (title, items, col, bg) => v2Card(title, ...(items||[]).map(x => el("div",{style:"margin:0 0 8px;padding:10px 12px;border-radius:8px;border-left:4px solid "+col+";background:"+bg+";font-size:13.5px;line-height:1.55;"},
-        el("div",{}, ...tcl(x.text)), x.effect ? el("div",{class:"muted small",style:"margin-top:3px;"}, "Реакція: ", ...tcl(x.effect)) : null)));
   return el("div",{},
     el("div",{class:"cv-card"},
       el("div",{style:"display:flex;gap:16px;align-items:center;flex-wrap:wrap;"},
@@ -1663,26 +1657,16 @@ function v2Summary(d, jump, tcl, scoreRingFn){
           v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, v2Pill(v.type.label, v.type.kind||"good")) : null,
           el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))))),
     v2Card("Чому не закрилась",
-      why.main ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(why.main)) : null,
-      ...(why.reasons||[]).map(r => v2Row([ el("b",{}, r.title+": "), ...tcl(r.text||"") ])),
-      share!=null ? el("div",{style:"margin:10px 0;"},
-        el("div",{style:"display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"}, el("span",{}, "Провина менеджера"), el("b",{}, share+"%")),
-        el("div",{style:"height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden;"}, el("div",{style:"height:100%;width:"+share+"%;background:"+(share>=60?"var(--danger)":(share>=35?"var(--warn)":"var(--success)"))+";"}))) : null,
-      el("div",{style:"font-size:13.5px;"}, el("b",{}, "Закрити в цей день було: "), CLS[why.closability] || "—"),
-      why.closable_note ? el("div",{style:"margin-top:4px;font-size:13.5px;line-height:1.55;"}, ...tcl(why.closable_note)) : null),
-    v2Card("Що додати наступного разу",
-      ...(v.add||[]).map((x,i) => el("div",{style:"margin:0 0 10px;padding:10px 12px;border-radius:8px;background:var(--surface-2);font-size:13.5px;line-height:1.55;"},
-        el("div",{style:"font-weight:700;"}, (i+1)+". "+x.what),
-        x.when ? el("div",{class:"muted small",style:"margin-top:2px;"}, ...tcl("Де: "+x.when)) : null,
-        x.say ? critFix(x.say, tcl) : null))),
-    el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--s-4);"},
-      sideCard("Що спрацювало", v.worked, "var(--success)", "var(--success-soft)"),
-      sideCard("Що ослабило", v.hurt, "var(--danger)", "var(--danger-soft)")),
-    v2Card("Закриття",
-      cl.verdict ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(cl.verdict)) : null,
-      part("Запропонував оплату чи бронь", cl.offered),
-      part("Відпрацював сумнів і «подумаю»", cl.objection),
-      part("Зафіксував наступний крок", cl.next)));
+      ...(why.reasons||[]).map(r => el("div",{style:"font-size:13.5px;line-height:1.5;margin:0 0 4px;"}, "• ", ...tcl(r))),
+      el("div",{class:"muted small",style:"margin-top:8px;"}, "Провина менеджера: "+(why.share==null?"—":why.share+"%")+" · закрити в цей день було "+(CLS[why.closability]||"—"))),
+    v2Card("Що було, а чого не було",
+      ...(v.checks||[]).map(x => el("div",{style:"display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:13.5px;"},
+        el("div",{style:"flex:0 0 150px;"}, v2Pill(yn(x.v)[0], yn(x.v)[1])),
+        el("div",{style:"flex:1;min-width:0;"}, el("b",{}, x.label), x.note ? el("span",{class:"muted"}, " — ", ...tcl(x.note)) : null)))),
+    v2Card("Що покращити",
+      ...(v.add||[]).map((x,i) => el("div",{style:"margin:0 0 10px;"},
+        el("div",{style:"font-weight:700;font-size:14px;"}, (i+1)+". ", ...tcl(x.what)),
+        x.say ? critFix(x.say, tcl) : null))));
 }
 // Вкладка «Підсумок» у вигляді критика
 function criticSummary(d, jump, tcl, scoreRingFn){

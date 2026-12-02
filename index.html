@@ -2796,10 +2796,35 @@ function callTabs(){ return CALL_TABS.filter(t => (!t.adminOnly || !isMgrView())
 function canActOnCall(c){ return !!(activeUser && c && (activeUser.role!==ROLES.MANAGER || c.managerEmail===activeUser.email)); }
 const callsState = { tab:(function(){ try{ return localStorage.getItem("alexa_calls_tab")||"all"; }catch(_){ return "all"; } })(), search:"", manager:"all", from:(function(){ const d=new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(), to:new Date(), limit:20 };  // за замовчуванням: поточний місяць
 
+// Фільтри «Розмов» (менеджер + період) тримаються в цьому браузері до кінця доби; після півночі — знову «усі менеджери, цей місяць»
+function _cfDay(){ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+function _cfKey(){ return "alexa_calls_filters_"+((activeUser&&activeUser.email)||""); }
+function defaultCallsRange(){ const d=new Date(); return { from:new Date(d.getFullYear(), d.getMonth(), 1), to:d }; }
+function saveCallsFilters(){
+  try{ localStorage.setItem(_cfKey(), JSON.stringify({ day:_cfDay(), manager:callsState.manager,
+    from:callsState.from?callsState.from.getTime():null, to:callsState.to?callsState.to.getTime():null })); }catch(_){}
+}
+function resetCallsFilters(){
+  const r = defaultCallsRange(); callsState.manager="all"; callsState.from=r.from; callsState.to=r.to;
+  try{ localStorage.removeItem(_cfKey()); }catch(_){}
+}
+let _cfRestored = false;
+function restoreCallsFilters(){
+  if (_cfRestored || !activeUser) return; _cfRestored = true;
+  try{
+    const raw = localStorage.getItem(_cfKey()); if (!raw) return;
+    const o = JSON.parse(raw);
+    if (!o || o.day!==_cfDay()){ localStorage.removeItem(_cfKey()); return; }
+    callsState.manager = o.manager || "all";
+    callsState.from = o.from!=null ? new Date(o.from) : null;
+    callsState.to = o.to!=null ? new Date(o.to) : null;
+  }catch(_){}
+}
 // Перехід у «Розмови» з уже виставленими фільтрами (з Огляду / Прогресу)
 function saveCallsTab(){ try{ localStorage.setItem("alexa_calls_tab", callsState.tab); }catch(_){} }
 function goToCalls(o){
   o = o || {};
+  _cfRestored = true;  // явний перехід з іншої сторінки важливіший за збережене
   callsState.tab = o.tab || "all"; saveCallsTab();
   callsState.manager = o.manager || "all";
   callsState.search = "";
@@ -2811,6 +2836,7 @@ function goToCalls(o){
 }
 
 function renderCalls(root){
+  restoreCallsFilters();
   if (!callTabs().some(t=>t.key===callsState.tab) && !(callsState.tab==="admin_calls" && canSeeAdminCalls())) { callsState.tab = callTabs()[0].key; saveCallsTab(); }
   const tabCounts = {};
   callTabs().forEach(t => tabCounts[t.key] = callsAll().filter(t.match).length);
@@ -2837,7 +2863,7 @@ function renderCalls(root){
       );
   const mgrDD = dropdown({
     value: callsState.manager, options: mgrOptions,
-    onChange: v => { callsState.manager=v; updateList(); },
+    onChange: v => { callsState.manager=v; saveCallsFilters(); syncReset(); updateList(); },
     renderButton: o => el("span",{class:"dd__btn-left"},
       o.value==="all" ? el("div",{class:"ava ava--sm",style:"background:var(--surface-2);color:var(--text-muted);"}, ICONS.users()) : userAva(o,"sm"),
       el("span",{class:"dd__btn-label"}, o.label)),
@@ -2849,7 +2875,16 @@ function renderCalls(root){
   // Styled date range
   const dateDD = dateRangeBtn({ start: callsState.from, end: callsState.to,
     defaultRange: () => { const d=new Date(); return { start:new Date(d.getFullYear(), d.getMonth(), 1), end:d }; },
-    onChange: ({start,end}) => { callsState.from=start; callsState.to=end; updateList(); } });
+    onChange: ({start,end}) => { callsState.from=start; callsState.to=end; saveCallsFilters(); syncReset(); updateList(); } });
+
+  // ✕ — скинути фільтри: усі менеджери + поточний місяць (видно лише коли фільтри змінені)
+  const resetBtn = el("button",{class:"btn btn-ghost", title:"Скинути: усі менеджери, цей місяць", style:"padding:0 12px;", onclick:()=>{ resetCallsFilters(); renderCalls(root); }}, "✕");
+  function isDefaultFilters(){
+    const r = defaultCallsRange();
+    return callsState.manager==="all" && callsState.from && callsState.to && sameDay(callsState.from, r.from) && sameDay(callsState.to, r.to);
+  }
+  function syncReset(){ resetBtn.style.display = isDefaultFilters() ? "none" : ""; }
+  syncReset();
 
   const addBtn = el("button",{class:"btn btn-primary", onclick:()=>{ location.hash = "#/calls/new"; }}, ICONS.plus(), "Додати розмову");
 
@@ -2951,7 +2986,7 @@ function renderCalls(root){
       el("h1",{class:"page-title"},"Розмови"),
       addBtn),
     el("div",{style:"margin-bottom:var(--s-4);"}, tabs),
-    el("div",{class:"filters"}, search, mgrDD, dateDD),
+    el("div",{class:"filters"}, search, mgrDD, dateDD, resetBtn),
     listWrap
   );
   updateList();

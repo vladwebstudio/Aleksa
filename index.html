@@ -1630,9 +1630,6 @@ function v2Row(kids){ return el("div",{style:"padding:10px 12px;margin:0 0 8px;b
 function v2ClientBlocks(d, jump, tcl){
   const v = d.v2 || {}; const yn = k => V2_YN[k] || V2_YN.partial;
   return [
-    v.client ? v2Card("Клієнтка в розмові",
-      v2Row([ el("b",{}, "Розкрилась: "), v2Pill(yn(v.client.opened)[0], yn(v.client.opened)[1]), " ", ...tcl(v.client.opened_text||"") ]),
-      v2Row([ el("b",{}, "Отримала заряд: "), v2Pill(yn(v.client.energy)[0], yn(v.client.energy)[1]), " ", ...tcl(v.client.energy_text||"") ])) : null,
     (v.pains && v.pains.length) ? v2Card("Карта болей",
       v.pains_verdict ? el("div",{style:"font-size:13.5px;line-height:1.55;margin-bottom:10px;"}, ...tcl(v.pains_verdict)) : null,
       ...v.pains.map(p => el("div",{style:"padding:10px 12px;margin:0 0 8px;border-radius:8px;background:var(--surface-2);"},
@@ -1644,29 +1641,35 @@ function v2ClientBlocks(d, jump, tcl){
         p.note ? el("div",{style:"margin-top:6px;font-size:13px;line-height:1.5;"}, ...tcl(p.note)) : null))) : null
   ].filter(Boolean);
 }
-// Вкладка «Підсумок» (коротко: що було, чого не було, що покращити)
+// Вкладка «Підсумок» (оцінки по етапах рисує buildScoreNode зверху)
 function v2Summary(d, jump, tcl, scoreRingFn){
   const v = d.v2 || {}; const why = v.why || {};
-  const yn = k => V2_YN[k] || V2_YN.partial;
-  const CLS = { easy:"легко", medium:"середньо", hard:"важко" };
+  const GRP = [["yes","Було","var(--success)","var(--success-soft)"],["partial","Частково","var(--warn)","var(--warn-soft, #fff4d6)"],["no","Не було","var(--danger)","var(--danger-soft)"]];
+  const checks = v.checks || [];
+  const chip = (x, col, bg, withNote) => el("span",{style:"display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;font-size:13px;line-height:1.4;border:1px solid "+col+";background:"+bg+";"},
+    el("b",{}, x.label), (withNote && x.note) ? el("span",{class:"muted",style:"font-weight:400;"}, " · ", ...tcl(x.note)) : null);
+  const add = v.add || [];
+  const addItem = (x,i) => el("div",{style:"margin:0 0 12px;"},
+    el("div",{style:"font-weight:700;font-size:14px;"}, (i+1)+". ", ...tcl(x.what)),
+    x.say ? critFix(x.say, tcl) : null);
+  const more = add.slice(3);
+  const moreBox = el("div",{style:"display:none;"}, ...more.map((x,k)=>addItem(x,k+3)));
+  const moreBtn = more.length ? el("button",{type:"button",class:"btn",style:"margin-top:4px;",onclick:()=>{ const o = moreBox.style.display==="none"; moreBox.style.display = o?"block":"none"; moreBtn.textContent = o?"Сховати":"Показати ще "+more.length; }}, "Показати ще "+more.length) : null;
   return el("div",{},
     el("div",{class:"cv-card"},
-      el("div",{style:"display:flex;gap:16px;align-items:center;flex-wrap:wrap;"},
-        v.score!=null ? el("div",{style:"text-align:center;"}, el("div",{class:"cv-crit-cell__name"}, "Оцінка"), scoreRingFn(v.score, 64)) : null,
-        el("div",{style:"flex:1;min-width:220px;"},
-          v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, v2Pill(v.type.label, v.type.kind||"good")) : null,
-          el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))))),
+      v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, v2Pill(v.type.label, v.type.kind||"good")) : null,
+      el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))),
     v2Card("Чому не закрилась",
+      why.headline ? el("div",{style:"font-weight:700;font-size:15px;line-height:1.45;margin-bottom:8px;"}, ...tcl(why.headline)) : null,
       ...(why.reasons||[]).map(r => el("div",{style:"font-size:13.5px;line-height:1.5;margin:0 0 4px;"}, "• ", ...tcl(r))),
-      el("div",{class:"muted small",style:"margin-top:8px;"}, "Провина менеджера: "+(why.share==null?"—":why.share+"%")+" · закрити в цей день було "+(CLS[why.closability]||"—"))),
+      why.who ? el("div",{style:"margin-top:10px;font-size:13.5px;"}, el("b",{}, "Хто винен: "), ...tcl(why.who)) : null,
+      why.today ? el("div",{style:"margin-top:4px;font-size:13.5px;"}, el("b",{}, "Чи можна було закрити сьогодні: "), ...tcl(why.today)) : null),
     v2Card("Що було, а чого не було",
-      ...(v.checks||[]).map(x => el("div",{style:"display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:13.5px;"},
-        el("div",{style:"flex:0 0 150px;"}, v2Pill(yn(x.v)[0], yn(x.v)[1])),
-        el("div",{style:"flex:1;min-width:0;"}, el("b",{}, x.label), x.note ? el("span",{class:"muted"}, " — ", ...tcl(x.note)) : null)))),
+      ...GRP.map(g => { const arr = checks.filter(x => x.v===g[0]); return arr.length ? el("div",{style:"margin-bottom:6px;"},
+        el("div",{style:"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:"+g[2]+";margin-bottom:6px;"}, g[1]+" · "+arr.length),
+        el("div",{}, ...arr.map(x => chip(x, g[2], g[3], g[0]!=="yes")))) : null; })),
     v2Card("Що покращити",
-      ...(v.add||[]).map((x,i) => el("div",{style:"margin:0 0 10px;"},
-        el("div",{style:"font-weight:700;font-size:14px;"}, (i+1)+". ", ...tcl(x.what)),
-        x.say ? critFix(x.say, tcl) : null))));
+      ...add.slice(0,3).map(addItem), moreBox, moreBtn));
 }
 // Вкладка «Підсумок» у вигляді критика
 function criticSummary(d, jump, tcl, scoreRingFn){
@@ -5089,7 +5092,7 @@ function renderCallDetail(root, callId){
   function renderTab(){
     const t = callDetailState.tab;
     // Тест «Новий аналіз» (v2): копія розмови, усі вкладки нові
-    if (d.testMode==="new" && d.v2 && !viewOnly && !isAdminMeeting && t==="summary") return v2Summary(d, jumpToTranscript, tcLinks, scoreRing);
+    if (d.testMode==="new" && d.v2 && !viewOnly && !isAdminMeeting && t==="summary") return el("div",{}, buildScoreNode(), v2Summary(d, jumpToTranscript, tcLinks, scoreRing));
     // Тест: розмова має розбір критика → дві плашки зверху («Звичайний аналіз» / «Критик»)
     if (!(d.testMode==="critic" && !viewOnly && !isAdminMeeting && (t==="summary" || t==="weak"))) return renderTabBase();
     if (callDetailState.viewFor !== callId){ callDetailState.viewFor = callId; callDetailState.view = "normal"; }

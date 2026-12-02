@@ -1659,7 +1659,7 @@ function v2Summary(d, jump, tcl, scoreRingFn){
     el("div",{class:"cv-card"},
       v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, v2Pill(v.type.label, v.type.kind||"good")) : null,
       el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))),
-    v2Card("Чому не закрилась",
+    v2Card(why.title || "Чому не закрилась",
       why.lead ? el("div",{style:"font-size:14px;line-height:1.6;margin-bottom:10px;"}, ...tcl(why.lead)) : null,
       ...(why.rows||[]).map(r => el("div",{style:"display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:13.5px;line-height:1.55;"},
         el("div",{style:"font-weight:700;"}, r.label),
@@ -5127,7 +5127,7 @@ function renderCallDetail(root, callId){
   function renderTab(){
     const t = callDetailState.tab;
     // Тест «Новий аналіз» (v2): копія розмови, усі вкладки нові
-    if (d.testMode==="new" && d.v2 && !viewOnly && !isAdminMeeting && t==="summary") return el("div",{}, buildScoreNode(), v2Summary(d, jumpToTranscript, tcLinks, scoreRing));
+    if (d.v2 && !viewOnly && !isAdminMeeting && t==="summary") return el("div",{}, buildScoreNode(), v2Summary(d, jumpToTranscript, tcLinks, scoreRing));
     // Тест: розмова має розбір критика → дві плашки зверху («Звичайний аналіз» / «Критик»)
     if (!(d.testMode==="critic" && !viewOnly && !isAdminMeeting && (t==="summary" || t==="weak"))) return renderTabBase();
     if (callDetailState.viewFor !== callId){ callDetailState.viewFor = callId; callDetailState.view = "normal"; }
@@ -5284,13 +5284,13 @@ function renderCallDetail(root, callId){
         );
       }
       return el("div",{},
-        ...((d.testMode==="new" && d.v2) ? v2ClientBlocks(d, jumpToTranscript, tcLinks) : []),
+        ...(d.v2 ? v2ClientBlocks(d, jumpToTranscript, tcLinks) : []),
         el("div",{class:"cv-card"}, el("div",{class:"cv-card__title"},"Профіль клієнта"),
           d.client.profile ? el("div",{class:"cv-card__body"}, d.client.profile) : el("div",{class:"muted small"},"Поки немає даних"),
           d.client.readiness!=null ? el("div",{style:"margin-top:12px;"},
             el("div",{class:"muted small",style:"margin-bottom:4px;"},"Готовність до покупки: "+d.client.readiness+"%"),
             el("div",{class:"bar"}, el("span",{style:"width:"+d.client.readiness+"%;"}))) : null),
-        (d.testMode==="new" && d.v2) ? null : el("div",{class:"cv-card cv-card--pain"}, el("div",{class:"cv-card__title"},"Болі клієнта"),
+        d.v2 ? null : el("div",{class:"cv-card cv-card--pain"}, el("div",{class:"cv-card__title"},"Болі клієнта"),
           d.pains.length ? d.pains.map(withQuote) : el("div",{class:"muted small"},"Поки немає даних")),
         el("div",{class:"cv-card cv-card--obj"}, el("div",{class:"cv-card__title"},"Заперечення"),
           d.objections.length ? d.objections.map(withQuote) : el("div",{class:"muted small"},"Поки немає даних"))

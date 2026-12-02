@@ -1659,6 +1659,7 @@ function v2Summary(d, jump, tcl, scoreRingFn){
     el("div",{class:"cv-card"},
       v.type && v.type.label ? el("div",{style:"margin-bottom:6px;"}, v2Pill(v.type.label, v.type.kind||"good")) : null,
       el("div",{class:"cv-card__body"}, ...tcl(v.verdict || "—"))),
+    paymentCard(d.payment, jump),
     v2Card(why.title || "Чому не закрилась",
       why.lead ? el("div",{style:"font-size:14px;line-height:1.6;margin-bottom:10px;"}, ...tcl(why.lead)) : null,
       ...(why.rows||[]).map(r => el("div",{style:"display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:13.5px;line-height:1.55;"},

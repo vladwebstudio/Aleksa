@@ -2618,17 +2618,18 @@ async function loadAnalyses(calls){
     const sig = String(c.score)+"|"+String(c.updatedAt);
     const hit = __anCache.get(c.id); if (hit && hit.sig===sig) return;
     let a=null;
-    if (c.digest && typeof c.digest === "object"){       // зріз аналізу вже в документі розмови — 0 додаткових читань
-      __anCache.set(c.id,{sig,a:{ weaknesses:(c.digest.w||[]), criteria:(c.digest.c||[]) }});
+    if (c.digest && typeof c.digest === "object" && c.digest.p !== undefined){       // зріз аналізу вже в документі розмови — 0 додаткових читань
+      __anCache.set(c.id,{sig,a:{ weaknesses:(c.digest.w||[]), criteria:(c.digest.c||[]), payment: c.digest.p ? { status:c.digest.p.s, v:c.digest.p.v, amount:c.digest.p.a } : null }});
       return;
     }
     const ls = anLsAll()[c.id];
-    if (ls && ls.sig===sig){ __anCache.set(c.id,{sig,a:{ weaknesses:ls.w||[], criteria:ls.c||[] }}); return; }      // з браузера: 0 читань бази
+    if (ls && ls.sig===sig && ls.p !== undefined){ __anCache.set(c.id,{sig,a:{ weaknesses:ls.w||[], criteria:ls.c||[], payment: ls.p || null }}); return; }      // з браузера: 0 читань бази
     try { const sn = await db.collection("calls").doc(c.id).collection("analysis").doc("main").get(); if (sn.exists) a = sn.data(); } catch(_){}
     if (a){
       anLsAll()[c.id] = { sig, t:Date.now(),
         w:(a.weaknesses||[]).map(x=>({ criterion:(x&&x.criterion)||"", title:(x&&x.title)||"" })),
-        c:(a.criteria||[]).map(x=>({ name:(x&&(x.name||x.title))||"", score:x&&x.score })) };
+        c:(a.criteria||[]).map(x=>({ name:(x&&(x.name||x.title))||"", score:x&&x.score })),
+        p: (a.payment && a.payment.status) ? { status:a.payment.status, v:a.payment.v||0, amount:a.payment.amount==null?null:a.payment.amount, note:String(a.payment.note||"").slice(0,80) } : 0 };
       anLsSave();
     }
     __anCache.set(c.id,{sig,a});
@@ -3806,6 +3807,28 @@ function renderProgress(root){
   const sortSt = progressState.sortSt || (progressState.sortSt = { key:"__avg", dir:"desc" });
   let showAllCols = !!progressState.allCols;
 
+  const payBox = el("div",{});          // «Закриття в розмові»: скільки оплат у вибраному періоді
+  const payStatus = a => { const p = a && a.payment; if (!p || !p.status) return null; let st = p.status;
+    if (!p.v && st!=="none" && /^\s*оплати не було/i.test(String(p.note||""))) st = "none"; return st; };
+  function paintPay(list){
+    const rows = list.filter(x => fullOk(x.call)).map(x => ({ call:x.call, st:payStatus(x.a) })).filter(x => x.st);
+    if (!rows.length){ fill(payBox); return; }
+    const paid = r => r.st==="booking" || r.st==="installments" || r.st==="full";
+    const cnt = k => rows.filter(r => r.st===k).length;
+    const nPaid = rows.filter(paid).length, nNo = cnt("none"), nUn = cnt("unclear");
+    const chip = (t,v,col) => el("div",{style:"flex:1;min-width:110px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2,transparent);"},
+      el("div",{class:"muted xs"}, t), el("div",{style:"font-size:22px;font-weight:700;"+(col?"color:"+col+";":"")}, String(v)));
+    const mgrRows = (!isManager && progressState.who==="all") ? managersList().map(m => ({ m, rs: rows.filter(r => r.call.managerEmail===m.email) })).filter(o => o.rs.length)
+      .sort((a,b)=>b.rs.filter(paid).length-a.rs.filter(paid).length) : [];
+    fill(payBox, el("div",{class:"card", style:"margin-top:var(--s-4);"},
+      el("div",{class:"section-title"}, el("span",{},"Закриття в розмові"), el("span",{class:"muted xs"}, "оплата за розмовами · "+periodLbl)),
+      el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;"},
+        chip("Оплата була", nPaid+" з "+rows.length, nPaid ? "var(--success)" : null),
+        chip("Бронь", cnt("booking")), chip("Частинами", cnt("installments")), chip("Повна оплата", cnt("full")),
+        chip("Оплати не було", nNo), nUn ? chip("Не зрозуміло", nUn, "var(--warn)") : null),
+      mgrRows.length ? el("div",{style:"margin-top:12px;"}, mgrRows.map(o => el("div",{style:"display:flex;justify-content:space-between;padding:6px 2px;border-top:1px solid var(--border);"},
+        el("span",{}, o.m.name || o.m.email), el("b",{}, o.rs.filter(paid).length+" з "+o.rs.length)))) : null));
+  }
   const fill = (box, ...kids) => box.replaceChildren(...kids.filter(k => k!=null && k!==false));
   const insBox = el("div",{});          // підказки
   const mainCard = el("div",{class:"card"});   // карта команди або критерії
@@ -3965,7 +3988,7 @@ function renderProgress(root){
   Promise.all([loadAnalyses(teamInP), loadAnalyses(data.prevCalls), isMgrRole ? Promise.resolve(null) : scriptsAll().catch(()=>null)]).then(([tl, pl, sm]) => {
     if (!document.body.contains(mainCard)) return;
     scriptsMapRef = sm && Object.keys(sm).length ? sm : null;
-    lastLists = [tl, pl, false]; paint(tl, pl, false); });
+    lastLists = [tl, pl, false]; paint(tl, pl, false); paintPay(tl); });
 
   const backBtn = (!isManager && !teamMode) ? el("button",{class:"btn btn-ghost btn-sm", type:"button", onclick:()=>{ progressState.who="all"; saveProgressPref(); renderProgress(root); }}, "← Уся команда") : null;
 
@@ -3997,6 +4020,7 @@ function renderProgress(root){
 
     insBox,
     mainCard,
+    payBox,
 
     ...(callsBlock ? [el("div",{style:"margin-top:var(--s-4);"}, callsBlock)] : [])
   );

@@ -3865,7 +3865,7 @@ function renderProgress(root){
     // найсильніше в команді
     let bestCrit = null;
     allCrit.forEach(k => { const h = have(k).filter(x=>x.v.n>=2); if (h.length<1 || teamMap.get(k).n<3) return; const t = teamMap.get(k).pct; if (!bestCrit || t>bestCrit.pct) { const lead = h.slice().sort((a,b)=>b.v.pct-a.v.pct)[0]; bestCrit = { k, pct:t, lead }; } });
-    const goSort = k => { if (!cols.includes(k)){ showAllCols = true; progressState.allCols = true; } sortSt.key = k; sortSt.dir = "asc"; paintTeam(...lastLists); setTimeout(()=>mainCard.scrollIntoView({behavior:"smooth",block:"start"}),0); };
+    const goSort = k => { if (!cols.includes(k)){ showAllCols = true; progressState.allCols = true; } sortSt.key = k; sortSt.dir = "asc"; paintTeam(lastLists[0], lastLists[2]); setTimeout(()=>mainCard.scrollIntoView({behavior:"smooth",block:"start"}),0); };
     const openHelpModal = () => {
       const bg = el("div",{class:"modal-bg", onclick:(ev)=>{ if (ev.target===bg) bg.remove(); }});
       const go = email => { bg.remove(); openManager(email); };
@@ -3910,7 +3910,7 @@ function renderProgress(root){
       const x=val(a), y=val(b); if (x==null && y==null) return 0; if (x==null) return 1; if (y==null) return -1;
       return sortSt.dir==="asc" ? x-y : y-x; });
     const arrow = k => sortSt.key===k ? (sortSt.dir==="asc" ? " ▲" : " ▼") : "";
-    const sortBy = (k, firstDir) => { if (sortSt.key===k) sortSt.dir = sortSt.dir==="asc" ? "desc" : "asc"; else { sortSt.key=k; sortSt.dir=firstDir||"desc"; } paintTeam(...lastLists); };
+    const sortBy = (k, firstDir) => { if (sortSt.key===k) sortSt.dir = sortSt.dir==="asc" ? "desc" : "asc"; else { sortSt.key=k; sortSt.dir=firstDir||"desc"; } paintTeam(lastLists[0], lastLists[2]); };
     const head = (k, text, title, firstDir) => el("button",{class:"pm-h"+(sortSt.key===k?" is-on":""), type:"button", title: title||text, onclick:()=>sortBy(k, firstDir)}, text+arrow(k));
     const cell = (v, title, onClick) => v ? el("button",{class:"pm-c pm-"+lvl(v.pct)+(v.n<3?" pm-dim":""), type:"button", title: title+" · "+v.pct+"% · "+v.n+" "+plural(v.n,"розмова","розмови","розмов")+(v.n<3?" (мало даних)":""), onclick:onClick}, String(v.pct))
                     : el("span",{class:"pm-c pm-na", title: title+": даних немає"}, "—");
@@ -3941,7 +3941,7 @@ function renderProgress(root){
       staleNote(teamMap.stale),
       !rowsData.length ? el("div",{class:"empty"}, loading ? "Завантаження…" : "За цей період розмов немає.")
         : el("div",{class:"pm-scroll"}, grid),
-      (allCrit.length>8) ? el("button",{class:"btn btn-ghost btn-sm", style:"margin-top:12px;", onclick:()=>{ showAllCols=!showAllCols; progressState.allCols=showAllCols; paintTeam(...lastLists); }}, showAllCols ? "Лише головні критерії" : "Усі критерії ("+allCrit.length+")") : null);
+      (allCrit.length>8) ? el("button",{class:"btn btn-ghost btn-sm", style:"margin-top:12px;", onclick:()=>{ showAllCols=!showAllCols; progressState.allCols=showAllCols; paintTeam(lastLists[0], lastLists[2]); }}, showAllCols ? "Лише головні критерії" : "Усі критерії ("+allCrit.length+")") : null);
   }
 
   function paintPersonal(teamList, prevList, loading){

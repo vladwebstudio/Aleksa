@@ -3771,7 +3771,7 @@ function renderProgress(root){
       const doc = k && scriptsMapRef ? scriptsMapRef[k] : null;
       if (doc && Array.isArray(doc.criteria) && doc.criteria.length) titles = doc.criteria.map(c => String(c.title||c.name||"").trim()).filter(Boolean);
       if (!titles){
-        const items = full.filter(x => (x.call.scriptKey||"")===k && (x.a.criteria||[]).length);
+        let items = full.filter(x => (x.call.scriptKey||"")===k && (x.a.criteria||[]).length && !(x.a && x.a.v2)); if (!items.length) items = full.filter(x => (x.call.scriptKey||"")===k && (x.a.criteria||[]).length);
         items.sort((a,b)=>new Date(b.call.startedAt)-new Date(a.call.startedAt));
         if (items.length) titles = (items[0].a.criteria||[]).map(c => String(c.name||c.title||"").trim()).filter(Boolean);
       }
@@ -3779,12 +3779,15 @@ function renderProgress(root){
     });
     const union = []; byKey.forEach((t,k) => { if (k!=="") t.forEach(n => { if (!union.includes(n)) union.push(n); }); });
     if (byKey.has("")) byKey.get("").forEach(n => { if (!union.includes(n)) union.push(n); });
+    // Розмови в новому форматі (v2): критерії беруться з самого аналізу — з дня, коли вони з'явилися. Старі розмови лишаються зі старими критеріями.
+    const v2Items = full.filter(x => x.a && x.a.v2 && (x.a.criteria||[]).length).sort((p,q)=>new Date(q.call.startedAt)-new Date(p.call.startedAt));
+    v2Items.forEach(x => (x.a.criteria||[]).forEach(c => { const n = String(c.name||c.title||"").trim(); if (n && !union.includes(n)) union.push(n); }));
     const sets = new Map([...byKey].map(([k,t]) => [k, new Set(t)]));
     // дрібна правка назви (регістр, розділові знаки, 1–2 літери) — це той самий критерій: стара оцінка лишається в статистиці під новою назвою
     const norm = x => String(x).toLowerCase().replace(/[^a-zа-яіїєґ0-9]+/g,"");
     const lev = (a,b) => { const m=a.length,n=b.length; if (!m) return n; if (!n) return m; let prev=Array.from({length:n+1},(_,j)=>j); for (let i=1;i<=m;i++){ const cur=[i]; for (let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; } return prev[n]; };
     const cache = new Map();
-    const canon = (call, name) => { const k = call.scriptKey || ""; const pool = (k==="" || !sets.has(k)) ? union : [...sets.get(k)];
+    const canon = (call, name, an) => { if (an && an.v2) return name; const k = call.scriptKey || ""; const pool = (k==="" || !sets.has(k)) ? union : [...sets.get(k)];
       if (!pool.length) return name; if (pool.includes(name)) return name;
       const ck = k+"|"+name; if (cache.has(ck)) return cache.get(ck);
       const nn = norm(name); let best = null, bestD = 99, tie = false;
@@ -3795,7 +3798,7 @@ function renderProgress(root){
   const critMapOf = (list, V) => { const m = new Map(); let stale = 0;
     list.forEach(({call,a}) => { if (!fullOk(call)) return;
       (a.criteria||[]).forEach(c => { const k=String(c.name||c.title||"").trim(); if (!k || c.score==null) return;
-        let kk = k; if (V){ kk = V.canon(call, k); if (!kk){ stale++; return; } }
+        let kk = k; if (V){ kk = V.canon(call, k, a); if (!kk){ stale++; return; } }
         const o=m.get(kk)||{sum:0,n:0}; o.sum+=Number(c.score)||0; o.n++; m.set(kk,o); }); });
     const r = new Map(); m.forEach((o,k)=>r.set(k,{ pct:Math.round(o.sum/o.n), n:o.n })); r.stale = stale; return r; };
   const staleNote = n => n>0 ? el("div",{class:"pm-stale"}, "Не враховано "+n+" "+plural(n,"оцінку","оцінки","оцінок")+" за критеріями, яких вже немає в скрипті (видалені чи сильно перейменовані). "+(isMgrRole ? "" : "Перезапусти аналіз цих розмов, щоб вони потрапили в статистику.")) : document.createDocumentFragment();

@@ -3792,7 +3792,7 @@ function renderProgress(root){
       const ck = k+"|"+name; if (cache.has(ck)) return cache.get(ck);
       const nn = norm(name); let best = null, bestD = 99, tie = false;
       pool.forEach(t => { const d = lev(nn, norm(t)); const lim = Math.max(1, Math.floor(Math.max(nn.length, norm(t).length)*0.15)); if (d<=lim){ if (d<bestD){ best=t; bestD=d; tie=false; } else if (d===bestD) tie=true; } });
-      const r = (best && !tie) ? best : null; cache.set(ck, r); return r; };
+      const r = (best && !tie) ? best : name; cache.set(ck, r); return r; };   // критерій, якого нема в скрипті, лишається під своєю назвою: стара розмова — зі старими критеріями, нова (v2) — з новими
     return { canon, order: union };
   };
   const critMapOf = (list, V) => { const m = new Map(); let stale = 0;

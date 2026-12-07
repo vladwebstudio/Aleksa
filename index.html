@@ -3856,11 +3856,16 @@ function renderProgress(root){
     allCrit.forEach(k => { const h = have(k); if (h.length<2) return; const below = h.filter(x=>x.v.pct<65).length, share = below/h.length;
       if (share>=0.5 && teamMap.get(k).pct<65){ if (!weakAll || share>weakAll.share || (share===weakAll.share && teamMap.get(k).pct<weakAll.pct)) weakAll = { k, share, below, total:h.length, pct:teamMap.get(k).pct }; } });
     // «Потрібна допомога»: усі пари менеджер·критерій, де відставання від команди ≥10 пунктів (від 2 оцінок); для кожного — хто може допомогти
+    // Кожен менеджер·критерій, де бал нижче 65 або на 10+ п. нижче команди (від 1 оцінки; 1 розмова — з позначкою «мало даних»).
+    // Приклад для наслідування — найкращий інший менеджер за цим критерієм, якщо він хоча б на 5 п. вищий.
     const problems = [];
-    allCrit.forEach(k => have(k).forEach(x => { if (x.v.n<2) return; const gap = teamMap.get(k).pct - x.v.pct; if (gap>=10) problems.push({ k, m:x.m, v:x.v.pct, team:teamMap.get(k).pct, gap }); }));
-    problems.sort((a,b)=>b.gap-a.gap);
+    allCrit.forEach(k => { const h = have(k); if (h.length<2) return; const tp = teamMap.get(k).pct;
+      h.forEach(x => { const low = x.v.pct<65, gap = tp - x.v.pct; if (!low && gap<10) return;
+        const best = h.filter(y => y.m.email!==x.m.email && y.v.pct >= x.v.pct+5).sort((a,b)=>b.v.pct-a.v.pct)[0];
+        if (!best) return;
+        problems.push({ k, m:x.m, v:x.v.pct, n:x.v.n, team:tp, gap, helpers:[{ m:best.m, v:best.v.pct }], lead: best.v.pct - x.v.pct }); }); });
+    problems.sort((a,b)=>b.lead-a.lead || a.v-b.v);
     const helpersFor = (k, exceptEmail) => have(k).filter(x => x.v.n>=2 && x.v.pct>=70 && x.m.email!==exceptEmail).sort((a,b)=>b.v.pct-a.v.pct).slice(0,2).map(x => ({ m:x.m, v:x.v.pct }));
-    problems.forEach(pr => { pr.helpers = helpersFor(pr.k, pr.m.email); });
     const nameOf = m => m.name || m.email;
     // найсильніше в команді
     let bestCrit = null;
@@ -3881,12 +3886,12 @@ function renderProgress(root){
         el("div",{class:"pm-help__t"},
           el("button",{class:"pm-chip pm-chip--weak", type:"button", onclick:()=>go(pr.m.email)}, nameOf(pr.m)),
           el("span",{class:"pm-help__k"}, pr.k)),
-        el("div",{class:"pm-help__d"}, pr.v+"% при "+pr.team+"% у команди ("+"−"+pr.gap+" п.)"),
-        el("div",{class:"pm-help__h"}, "Допоможе: ", pr.helpers.length ? pr.helpers.map(h => el("button",{class:"pm-chip", type:"button", onclick:()=>go(h.m.email)}, nameOf(h.m)+" · "+h.v+"%")) : el("span",{class:"muted"}, "поки немає прикладу (потрібно 70%+ і 2 оцінки)")))));
+        el("div",{class:"pm-help__d"}, pr.v+"% при "+pr.team+"% у команди"+(pr.n<2 ? " · мало даних (1 розмова)" : "")),
+        el("div",{class:"pm-help__h"}, "Допоможе: ", pr.helpers.length ? pr.helpers.map(h => el("button",{class:"pm-chip", type:"button", onclick:()=>go(h.m.email)}, nameOf(h.m)+" · "+h.v+"%")) : el("span",{class:"muted"}, "поки немає кращого прикладу")))));
       if (!problems.length && !weakAll) body.appendChild(el("div",{class:"empty"}, "Помітних провалів немає."));
       bg.appendChild(el("div",{class:"modal", style:"max-width:560px;"},
         el("h2",{}, "Кому потрібна допомога"),
-        el("div",{class:"muted xs", style:"margin:-8px 0 12px;"}, "Відставання від команди 10 і більше пунктів, від 2 оцінок. Клік по імені відкриває менеджера."),
+        el("div",{class:"muted xs", style:"margin:-8px 0 12px;"}, "Бал нижче 65% або на 10+ пунктів нижче команди. Поруч — хто за цим критерієм кращий. Клік по імені відкриває менеджера."),
         body,
         el("div",{class:"modal-actions"}, el("button",{class:"btn btn-primary", onclick:()=>bg.remove()}, "Закрити"))));
       document.body.appendChild(bg);
@@ -3896,9 +3901,9 @@ function renderProgress(root){
     fill(insBox,el("div",{class:"pm-ins"},
       weakAll ? insCard("Слабко в усіх", weakAll.k, "Середній бал "+weakAll.pct+"%: у "+weakAll.below+" з "+weakAll.total+" "+plural(weakAll.total,"менеджера","менеджерів","менеджерів")+" нижче 65%", openHelpModal, "low")
               : insCard("Слабко в усіх", "Спільної слабкої зони немає", loading ? "Рахую…" : "Жоден критерій не просідає одразу в більшості менеджерів", null, "ok"),
-      np ? insCard("Потрібна допомога", np+" "+plural(np,"випадок","випадки","випадків")+" · "+nameOf(problems[0].m)+" · "+problems[0].k,
-              (problems[0].helpers.length ? "Допоможе: "+nameOf(problems[0].helpers[0].m)+" ("+problems[0].helpers[0].v+"%)" : "Поки немає прикладу")+(np>1 ? " · ще "+(np-1) : "")+" — натисни, щоб побачити всіх", openHelpModal, "mid")
-         : insCard("Потрібна допомога", "Помітних провалів немає", loading ? "Рахую…" : "Нікого не видно нижче команди на 10 і більше пунктів (потрібно від 2 оцінок)", weakAll ? openHelpModal : null, "ok"),
+      np ? insCard("Потрібна допомога", nameOf(problems[0].m)+" · "+problems[0].k+" "+problems[0].v+"%",
+              "Вчитись у: "+nameOf(problems[0].helpers[0].m)+" ("+problems[0].helpers[0].v+"%)"+(np>1 ? " · ще "+(np-1)+" "+plural(np-1,"випадок","випадки","випадків") : "")+" — натисни, щоб побачити всіх", openHelpModal, "mid")
+         : insCard("Потрібна допомога", "Помітних провалів немає", loading ? "Рахую…" : "Нікого нижче 65% чи нижче команди на 10+ пунктів, з ким є кому допомогти", weakAll ? openHelpModal : null, "ok"),
       bestCrit ? insCard("Найсильніше в команді", bestCrit.k, "Середній бал "+bestCrit.pct+"%"+(bestCrit.lead ? " · найкращий: "+nameOf(bestCrit.lead.m)+" ("+bestCrit.lead.v.pct+"%)" : ""), bestCrit.lead ? ()=>openManager(bestCrit.lead.m.email) : null, "ok")
                : insCard("Найсильніше в команді", "—", loading ? "Рахую…" : "Поки замало оцінок", null)));
 

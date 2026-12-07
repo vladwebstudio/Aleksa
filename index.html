@@ -3812,22 +3812,16 @@ function renderProgress(root){
     if (!p.v && st!=="none" && /^\s*оплати не було/i.test(String(p.note||""))) st = "none"; return st; };
   function paintPay(list){
     const rows = list.filter(x => fullOk(x.call)).map(x => ({ call:x.call, st:payStatus(x.a) })).filter(x => x.st);
-    if (!rows.length){ fill(payBox); return; }
     const paid = r => r.st==="booking" || r.st==="installments" || r.st==="full";
-    const cnt = k => rows.filter(r => r.st===k).length;
-    const nPaid = rows.filter(paid).length, nNo = cnt("none"), nUn = cnt("unclear");
-    const chip = (t,v,col) => el("div",{style:"flex:1;min-width:110px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2,transparent);"},
-      el("div",{class:"muted xs"}, t), el("div",{style:"font-size:22px;font-weight:700;"+(col?"color:"+col+";":"")}, String(v)));
-    const mgrRows = (!isManager && progressState.who==="all") ? managersList().map(m => ({ m, rs: rows.filter(r => r.call.managerEmail===m.email) })).filter(o => o.rs.length)
-      .sort((a,b)=>b.rs.filter(paid).length-a.rs.filter(paid).length) : [];
+    const line = (name, rs, bold) => el("div",{style:"display:flex;justify-content:space-between;padding:7px 2px;border-top:1px solid var(--border);"+(bold?"font-weight:700;":"")},
+      el("span",{}, name), el("b",{style:rs.filter(paid).length ? "color:var(--success);" : ""}, rs.filter(paid).length+" з "+rs.length));
+    const team = (!isManager && progressState.who==="all");
+    const mg = team ? managersList().map(m => ({ m, rs: rows.filter(r => r.call.managerEmail===m.email) })).filter(o => o.rs.length || teamInP.some(c => c.managerEmail===o.m.email && fullOk(c))) : [];
     fill(payBox, el("div",{class:"card", style:"margin-top:var(--s-4);"},
-      el("div",{class:"section-title"}, el("span",{},"Закриття в розмові"), el("span",{class:"muted xs"}, "оплата за розмовами · "+periodLbl)),
-      el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;"},
-        chip("Оплата була", nPaid+" з "+rows.length, nPaid ? "var(--success)" : null),
-        chip("Бронь", cnt("booking")), chip("Частинами", cnt("installments")), chip("Повна оплата", cnt("full")),
-        chip("Оплати не було", nNo), nUn ? chip("Не зрозуміло", nUn, "var(--warn)") : null),
-      mgrRows.length ? el("div",{style:"margin-top:12px;"}, mgrRows.map(o => el("div",{style:"display:flex;justify-content:space-between;padding:6px 2px;border-top:1px solid var(--border);"},
-        el("span",{}, o.m.name || o.m.email), el("b",{}, o.rs.filter(paid).length+" з "+o.rs.length)))) : null));
+      el("div",{class:"section-title"}, el("span",{},"Закриття в розмові"), el("span",{class:"muted xs"}, "оплат з діагностик · "+periodLbl)),
+      rows.length || mg.length ? el("div",{style:"margin-top:6px;"},
+        team ? mg.map(o => line(o.m.name || o.m.email, o.rs)) : null,
+        line(team ? "Усього" : "Оплат з діагностик", rows, true)) : el("div",{class:"empty"}, "За цей період немає діагностик.")));
   }
   const fill = (box, ...kids) => box.replaceChildren(...kids.filter(k => k!=null && k!==false));
   const insBox = el("div",{});          // підказки

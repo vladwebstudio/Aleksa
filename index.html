@@ -3894,7 +3894,7 @@ function renderProgress(root){
 
     const np = problems.length;
     fill(insBox,el("div",{class:"pm-ins"},
-      weakAll ? insCard("Слабко в усіх", weakAll.k, "Середній бал "+weakAll.pct+"%: у "+weakAll.below+" з "+weakAll.total+" "+plural(weakAll.total,"менеджера","менеджерів","менеджерів")+" нижче 65%", ()=>goSort(weakAll.k), "low")
+      weakAll ? insCard("Слабко в усіх", weakAll.k, "Середній бал "+weakAll.pct+"%: у "+weakAll.below+" з "+weakAll.total+" "+plural(weakAll.total,"менеджера","менеджерів","менеджерів")+" нижче 65%", openHelpModal, "low")
               : insCard("Слабко в усіх", "Спільної слабкої зони немає", loading ? "Рахую…" : "Жоден критерій не просідає одразу в більшості менеджерів", null, "ok"),
       np ? insCard("Потрібна допомога", np+" "+plural(np,"випадок","випадки","випадків")+" · "+nameOf(problems[0].m)+" · "+problems[0].k,
               (problems[0].helpers.length ? "Допоможе: "+nameOf(problems[0].helpers[0].m)+" ("+problems[0].helpers[0].v+"%)" : "Поки немає прикладу")+(np>1 ? " · ще "+(np-1) : "")+" — натисни, щоб побачити всіх", openHelpModal, "mid")

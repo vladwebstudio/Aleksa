@@ -4936,6 +4936,7 @@ function tcToSec(t){
 }
 
 const callDetailState = { tab:"summary", openCrit:null, jumpWeak:null };
+try { const _rt = sessionStorage.getItem("alexa_restore_tab"); if (_rt){ sessionStorage.removeItem("alexa_restore_tab"); callDetailState.tab = _rt; } } catch(_){}
 
 function renderCallDetail(root, callId){
   const call = findCallAny(callId);
@@ -5944,6 +5945,31 @@ auth.onAuthStateChanged(async (u)=>{
   }
   render();
 });
+// Авто-оновлення: якщо вийшла нова версія сайту, відкрита вкладка сама перезавантажується,
+// але лише коли користувач нічого не вводить; інакше показуємо маленьку плашку.
+(function(){
+  const url = location.href.split("#")[0];
+  const hash = t => { let h = 5381; for (let i=0;i<t.length;i++) h = ((h<<5)+h+t.charCodeAt(i))|0; return h+":"+t.length; };
+  let base = null, shown = false;
+  async function cur(){ try { const r = await fetch(url, {cache:"no-store"}); return r.ok ? hash(await r.text()) : null; } catch(_){ return null; } }
+  function typing(){ const a = document.activeElement; return !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.value); }
+  function reloadNow(){ try { sessionStorage.setItem("alexa_restore_tab", callDetailState.tab || "summary"); } catch(_){} location.reload(); }
+  function banner(){
+    if (shown) return; shown = true;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Є нова версія сайту — оновити";
+    b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:10px;background:#3B5BDB;color:#fff;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:pointer;";
+    b.onclick = reloadNow; document.body.appendChild(b);
+  }
+  async function check(){
+    const h = await cur(); if (!h) return;
+    if (base === null){ base = h; return; }
+    if (h === base) return;
+    if (document.hidden || !typing()) reloadNow(); else banner();
+  }
+  setTimeout(check, 3000);
+  setInterval(check, 120000);
+  document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) check(); });
+})();
 </script>
 </body>
 </html>

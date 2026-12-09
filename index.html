@@ -5343,11 +5343,11 @@ function renderCallDetail(root, callId){
   function chatNodes(text){
     // **жирний** → <strong>; таймкоди [mm:ss] → кнопки
     const tcNodes = (str) => {
-      const out = []; const re = /\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g; let last = 0, m;
+      const out = []; const re = /\[(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*[–—-]\s*(\d{1,2}:\d{2}(?::\d{2})?))?\]/g; let last = 0, m;
       while ((m = re.exec(str))){
         if (m.index > last) out.push(str.slice(last, m.index));
-        const tt = m[1];
-        out.push(el("button",{class:"tc", type:"button", title:"Відкрити в транскрипті", onclick:()=>jumpToTranscript(tt)}, tt));
+        const tt = m[1], label = m[2] ? m[1]+"–"+m[2] : m[1];
+        out.push(el("button",{class:"tc", type:"button", title:"Відкрити в транскрипті", onclick:()=>jumpToTranscript(tt)}, label));
         last = m.index + m[0].length;
       }
       if (last < str.length) out.push(str.slice(last));

@@ -819,6 +819,9 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-hi{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);cursor:pointer;margin-bottom:6px}
 .an-hi:hover,.an-hi.is-active{border-color:var(--brand)}
 .an-hi__t{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-icobtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);cursor:pointer;transition:border-color .15s,color .15s}
+.an-icobtn:hover{border-color:var(--brand);color:var(--text)}
+.an-icobtn svg{width:16px;height:16px}
 .an-report{display:flex;flex-direction:column;gap:14px;max-width:980px}
 .an-h{margin:0 0 4px;font-size:22px;letter-spacing:-.01em;line-height:1.25}
 .an-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
@@ -3872,8 +3875,8 @@ function openAnalysisModal(openId){
         el("button",{class:"btn btn-ghost btn-sm", type:"button", disabled:anDis(!!d.cancelRequested), onclick:async()=>{ try{ await db.collection("analysisReports").doc(d.id).update({ cancelRequested:true }); toast("Скасовую…"); }catch(e){ toast("Не вдалося скасувати","err"); } }}, d.cancelRequested ? "Скасовую…" : "Скасувати")));
       return;
     }
-    right.replaceChildren(el("div",{style:"display:flex;justify-content:flex-end;margin-bottom:10px;"},
-      el("button",{class:"btn btn-ghost btn-sm", type:"button", onclick:()=>anCopyLink(d.id)}, ICONS.copy(), " Копіювати посилання")), anRenderReport(d));
+    right.replaceChildren(el("div",{style:"display:flex;justify-content:flex-end;margin-bottom:10px;max-width:980px;"},
+      el("button",{class:"an-icobtn", type:"button", title:"Копіювати посилання на звіт", onclick:()=>anCopyLink(d.id)}, ICONS.copy())), anRenderReport(d));
   }
   function openReport(id){
     if (unsub){ try{unsub();}catch(_){} unsub=null; }

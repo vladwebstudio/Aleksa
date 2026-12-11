@@ -3271,7 +3271,11 @@ function anBest(list, k){   // лише розмови з бронню/закр�
   const t = c => new Date(c.startedAt).getTime() || 0;
   return list.filter(anBooked).sort((a,b)=>t(b)-t(a)).slice(0, Math.max(1, k||15));
 }
-function anBestQ(q0, n){
+function anBestQ(q0, n, top){
+  top = Math.max(1, top||1);
+  if (top>1) return ("ЗАВДАННЯ: ТОП-"+top+". Це "+n+" розмов, де клієнт вніс бронь/оплату або закрився. Обери з них "+top+" НАЙСИЛЬНІШИХ за критерієм: "
+    +(q0 || "ідеальна структура діагностики і є бронь чи оплата")
+    +". Оцінюй САМ за змістом розмов, НЕ спирайся на готові бали й відсотки. Відповідь списком від найсильнішої: кожен пункт починається з номера й назви розмови ДОСЛІВНО в лапках «…», так як вона названа в моментах, далі 1–2 речення чим вона сильна. Рівно "+top+" пунктів, без вступу й загального звіту.").slice(0,1000);
   return ("ЗАВДАННЯ: це "+n+" розмов, де клієнт вніс бронь/оплату або закрився. Обери з них ОДНУ найсильнішу за критерієм: "
     +(q0 || "ідеальна структура діагностики і є бронь чи оплата")
     +". Оцінюй САМ за змістом розмов: уся структура, якість кожного етапу. НЕ спирайся на готові бали й відсотки, ігноруй їх. Відповідь: спершу назви обрану розмову ДОСЛІВНО в лапках «…», так як вона названа в моментах; далі 3–5 речень: чому саме вона сильніша за решту (конкретно: що менеджер зробив краще, ніж в інших). Без загального звіту й без розбору за пунктами.").slice(0,1000);
@@ -3461,7 +3465,38 @@ function anPayLabel(c){
   return (c && c.outcome==="won") ? "Закрито в розмові" : "";
 }
 // Результат режиму «Найкраща розмова»: переможець + посилання + чому, і список усіх розмов з бронню
+function anRenderTop(d, top){
+  const r = d.result||{}, ss = d.samples||[];
+  const byId = new Map(callsAll().map(c=>[c.id,c]));
+  const calls = ((ss[0]||{}).callIds||[]).map(id=>byId.get(id)).filter(Boolean);
+  const ttl = c => String(c.client||c.title||c.id);
+  const txt = String((r.headline||"")+"\n"+(r.answer||"")).toLowerCase();
+  const found = [];
+  calls.forEach(c=>{ const t = ttl(c).toLowerCase().trim(); if (t.length<3) return; const i = txt.indexOf(t); if (i>=0) found.push({c, i}); });
+  found.sort((a,b)=>a.i-b.i);
+  const list = found.slice(0, top).map(x=>x.c);
+  const when = c => { const t=new Date(c.startedAt); return isNaN(t) ? "" : t.toLocaleDateString("uk-UA"); };
+  const who = c => (userByEmail(String(c.managerEmail||"").toLowerCase()).name) || c.managerEmail || "";
+  const blocks = [];
+  if ((r.meta||{}).dryRun) blocks.push(el("div",{class:"an-note an-note--warn"}, "ЕМУЛЯЦІЯ: це заглушка, справжнього ШІ не викликано."));
+  blocks.push(el("div",{class:"card"},
+    el("div",{class:"an-lbl"}, "🏆 Топ-"+top+" найсильніших розмов"),
+    el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:10px;"},
+      list.map((c,i)=>el("div",{style:"display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;"+(i===0?"border-color:var(--brand);background:var(--brand-soft);":""), onclick:()=>{ location.hash="#/calls/"+c.id; }},
+        el("div",{style:"font-size:18px;font-weight:700;min-width:26px;"}, String(i+1)),
+        el("div",{style:"flex:1;min-width:0;"},
+          el("div",{style:"font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"}, ttl(c)),
+          el("div",{class:"muted xs"}, [who(c), when(c), anPayLabel(c)].filter(Boolean).join(" · "))),
+        el("button",{class:"btn btn-primary btn-sm", type:"button"}, "Відкрити"))))));
+  if (!list.length) blocks.push(el("div",{class:"an-note an-note--warn"}, "Сайт не зміг розпізнати назви розмов у відповіді ШІ. Дивись текст нижче."));
+  blocks.push(el("div",{class:"card an-ans"}, el("div",{class:"an-lbl"}, "Чому саме вони"),
+    el("div",{class:"an-ans__t",style:"white-space:pre-line;"}, r.answer || r.headline || "Відповіді немає")));
+  if (d.costUsd!=null) blocks.push(el("div",{class:"muted xs"}, "Витрачено ≈ $"+Number(d.costUsd).toFixed(4)));
+  return el("div",{class:"an-report"}, blocks);
+}
 function anRenderBest(d){
+  const mt = String(d.question||"").match(/^ЗАВДАННЯ: ТОП-(\d+)/);
+  if (mt) return anRenderTop(d, +mt[1]);
   const r = d.result||{}, ss = d.samples||[];
   const byId = new Map(callsAll().map(c=>[c.id,c]));
   const calls = ((ss[0]||{}).callIds||[]).map(id=>byId.get(id)).filter(Boolean);
@@ -3551,7 +3586,7 @@ function openAnalysisModal(openId){
   const me = String(activeUser.email||"").toLowerCase();
   const people = anPeople();
   const st = { A:{ who:"all", period:"", from:null, to:null },     // за замовчуванням уся команда (можна обрати менеджера); період адмін вибирає сам
-               B:null, fmt:"full", question:"", view:null, doc:null, busy:false, mode:"classic", bestK:15, bq:"Ідеальна структура діагностики: усі етапи пройдені по порядку й добре, кожен етап зроблений предметно, а не формально. Клієнт у кінці вніс бронь чи оплату, і це видно з розмови." };
+               B:null, fmt:"full", question:"", view:null, doc:null, busy:false, mode:"classic", bestK:30, topN:5, bq:"Ідеальна структура діагностики: усі етапи пройдені по порядку й добре, кожен етап зроблений предметно, а не формально. Клієнт у кінці вніс бронь чи оплату, і це видно з розмови." };
   let unsub = null, hist = __anHist || [];
   const left = el("div",{class:"an-left"}), right = el("div",{class:"an-right"}), histHost = el("div",{});
   const ov = el("div",{class:"cv-overlay an-overlay"},
@@ -3616,6 +3651,12 @@ function openAnalysisModal(openId){
     const kRange = el("input",{type:"range", class:"an-range", min:"3", max:"30", step:"1"}); kRange.value = String(st.bestK);
     kRange.addEventListener("input", ()=>{ kVal.textContent = kRange.value; });
     kRange.addEventListener("change", ()=>{ st.bestK = +kRange.value; repaint(); });
+    const tVal = el("span",{class:"an-best__n"}, String(st.topN));
+    const tRange = el("input",{type:"range", class:"an-range", min:"1", max:"10", step:"1"}); tRange.value = String(st.topN);
+    tRange.addEventListener("input", ()=>{ tVal.textContent = tRange.value; });
+    tRange.addEventListener("change", ()=>{ st.topN = +tRange.value; repaint(); });
+    const topBox = el("div",{class:"an-box an-best"},
+      el("div",{class:"an-best__row"}, tVal, el("span",{class:"muted small"}, "найсильніших показати списком")), tRange);
     const withPay = A.filter(c=>anPayOf(c)).length;
     const bestBox = el("div",{class:"an-box an-best"},
       el("div",{class:"an-best__row"}, kVal, el("span",{class:"muted small"}, "розмов з бронню максимум (найновіші)")),
@@ -3631,6 +3672,8 @@ function openAnalysisModal(openId){
       el("div",{class:"an-lbl"},"Які розмови"), fmtSeg,
       bestOn ? el("div",{class:"an-lbl"},"Скільки розмов з бронню брати") : null,
       bestOn ? bestBox : null,
+      bestOn ? el("div",{class:"an-lbl"},"Скільки найкращих показати") : null,
+      bestOn ? topBox : null,
       el("div",{class:"an-lbl"}, bestOn ? "Що шукаємо" : "Питання до ШІ"), ta,
       el("div",{class:"an-box an-run"},
         el("div",{class:"small"}, "Вибірка A: "+A.length+(st.B ? " · B: "+B.length : "")+" розмов"),
@@ -3746,7 +3789,7 @@ function openAnalysisModal(openId){
     const samples = [mk("A",st.A,A)].concat(st.B ? [mk("B",st.B,B)] : []);
     try {
       const ref = await db.collection("analysisReports").add({ status:"pending", requestedBy:me, ts:firebase.firestore.FieldValue.serverTimestamp(),
-        question: st.mode==="best" ? anBestQ(String(st.bq||"").trim().slice(0,300), A.length) : String(st.question||"").trim().slice(0,1000), maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
+        question: st.mode==="best" ? anBestQ(String(st.bq||"").trim().slice(0,300), A.length, st.topN) : String(st.question||"").trim().slice(0,1000), maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
       st.busy = false; paintLeft(); openReport(ref.id); loadHist();
     } catch(e){ st.busy = false; paintLeft(); toast("Не вдалося створити заявку: "+((e&&e.message)||e).toString().slice(0,120),"err"); }
   }

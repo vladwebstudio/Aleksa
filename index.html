@@ -792,6 +792,12 @@ button.pm-ok:hover,button.pm-mid:hover,button.pm-low:hover{box-shadow:inset 0 0 
 .an-tag{display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:var(--r-pill);background:var(--brand-soft);color:var(--brand);font-size:11.5px;font-weight:700}
 .an-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;border-radius:12px;width:100%;box-sizing:border-box}
 .an-seg--3{grid-template-columns:1.5fr 1fr 1.2fr}
+.an-seg--2{grid-template-columns:1fr 1fr;margin-bottom:6px}
+.an-seg--2 button{padding:9px 6px;font-size:13px;font-weight:600}
+.an-best{display:flex;flex-direction:column;gap:10px}
+.an-best__row{display:flex;align-items:baseline;gap:8px}
+.an-best__n{font-size:30px;font-weight:700;line-height:1;color:var(--brand)}
+input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-seg button{padding:6px 2px;font-size:12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .an-left>*{flex-shrink:0}
 .an-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -3268,7 +3274,7 @@ function anBestQ(q0, n){
     +(q0 || "ідеальна структура діагностики і є бронь чи оплата")
     +". Відповідай КОРОТКО (до 6 речень, без довгого звіту): яка розмова (менеджер, клієнт, дата), таймкод моменту броні і чому саме вона найкраща; одним рядком — чим поступаються інші з топу.").slice(0,1000);
 }
-function anSampleCard(label, s, st, repaint, onRemove){
+function anSampleCard(label, s, st, repaint, onRemove, simple){
   const people = (s.who==="" ? [{ value:"", label:"Обери менеджера" }] : []).concat([{ value:"all", label:"Уся команда" }], anPeople());
   const ava = o => (o.value==="all" || o.value==="") ? el("div",{class:"ava ava--sm",style:"background:var(--surface-2);color:var(--text-muted);"}, ICONS.users()) : userAva(o,"sm");
   const dd = dropdown({ value:s.who, options:people, onChange:v=>{ s.who=v; repaint(); },
@@ -3286,10 +3292,10 @@ function anSampleCard(label, s, st, repaint, onRemove){
   const n = anSelect(s, st.fmt).length;
   const missing = !s.who ? "Обери менеджера" : !s.period ? "Обери період" : null;
   return el("div",{class:"an-box"},
-    el("div",{class:"an-box__h"}, el("span",{class:"an-tag"}, "Вибірка "+label),
+    simple ? null : el("div",{class:"an-box__h"}, el("span",{class:"an-tag"}, "Вибірка "+label),
       onRemove ? el("button",{class:"btn btn-ghost btn-sm", type:"button", onclick:onRemove}, "Прибрати") : null),
-    dd, seg, dr, lim,
-    el("div",{class:"small "+(n?"":"muted")}, missing ? missing : n ? ("Розмов у вибірці: "+n+(n>AN_MAX_CALLS ? " (візьму "+AN_MAX_CALLS+" найновіших)" : "")) : "Готових розмов за цим фільтром немає"));
+    dd, seg, dr, simple ? null : lim,
+    simple ? (missing ? el("div",{class:"small muted"}, missing) : null) : el("div",{class:"small "+(n?"":"muted")}, missing ? missing : n ? ("Розмов у вибірці: "+n+(n>AN_MAX_CALLS ? " (візьму "+AN_MAX_CALLS+" найновіших)" : "")) : "Готових розмов за цим фільтром немає"));
 }
 
 const AN_MON = ["січ","лют","бер","квіт","трав","черв","лип","серп","вер","жовт","лист","груд"];
@@ -3493,7 +3499,7 @@ function openAnalysisModal(){
   const me = String(activeUser.email||"").toLowerCase();
   const people = anPeople();
   const st = { A:{ who:"all", period:"", from:null, to:null },     // за замовчуванням уся команда (можна обрати менеджера); період адмін вибирає сам
-               B:null, fmt:"full", question:"", view:null, doc:null, busy:false, mode:"classic", bestK:8 };
+               B:null, fmt:"full", question:"", view:null, doc:null, busy:false, mode:"classic", bestK:8, bq:"Ідеальна структура діагностики: усі етапи пройдені по порядку й добре, кожен етап зроблений предметно, а не формально. Клієнт у кінці вніс бронь чи оплату, і це видно з розмови." };
   let unsub = null, hist = __anHist || [];
   const left = el("div",{class:"an-left"}), right = el("div",{class:"an-right"}), histHost = el("div",{});
   const ov = el("div",{class:"cv-overlay an-overlay"},
@@ -3540,42 +3546,45 @@ function openAnalysisModal(){
     const qs = (st.B ? ["Чим сильніший менеджер B?","Чому в одного виходить продавати, а в іншого ні?","Що я кажу не так або зайве?"]
                      : ["Чому не закриваються?","Що я кажу не так або зайве?","Яких питань мені бракує в розмові?"]);
     const ta = el("textarea",{class:"an-ta", rows:"4", maxlength:"1000", placeholder:"Що з'ясувати? Наприклад: чому зараз не закриваються: вина клієнтів чи моя?"});
-    if (bestOn) ta.placeholder = "Наприклад: ідеальна структура і бронь. Якщо порожньо, візьму саме це.";
-    ta.value = st.question;
+    if (bestOn){ ta.placeholder = "Що вважати найкращою розмовою?"; ta.rows = 4; }
+    const qk = bestOn ? "bq" : "question";
+    ta.value = st[qk];
     ta.addEventListener("input", ()=>{
-      st.question = ta.value;
-      if ((String(st.question).trim().length>=5) !== qOk){     // перетнули поріг «питання заповнене»: оновити кнопку й підказки
+      st[qk] = ta.value;
+      if (!bestOn && (String(st.question).trim().length>=5) !== qOk){     // перетнули поріг «питання заповнене»: оновити кнопку й підказки
         repaint(); const t = left.querySelector(".an-ta");
         if (t){ t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch(_){} }
       }
     });
     const runBtn = el("button",{class:"btn btn-primary", type:"button", disabled:anDis(!canRun), onclick:()=>run(A,B,est)}, st.busy ? "Створюю заявку…" : "Запустити аналіз");
     const whyBox = why.length ? el("div",{class:"an-why"}, why.map(t=>el("div",{}, "• "+t))) : null;
-    const modeSw = el("div",{class:"period-seg an-seg"}, [["classic","Аналіз"],["best","Найкраща розмова"]].map(([k,l])=>
+    const modeSw = el("div",{class:"period-seg an-seg an-seg--2"}, [["classic","Аналіз"],["best","Найкраща розмова"]].map(([k,l])=>
       el("button",{type:"button", class:st.mode===k?"is-active":"", onclick:()=>{ st.mode=k; if (k==="best") st.B=null; repaint(); }}, l)));
-    const kVal = el("b",{}, String(st.bestK));
-    const kRange = el("input",{type:"range", min:"3", max:"15", step:"1"}); kRange.value = String(st.bestK); kRange.style.cssText = "width:100%;";
+    const kVal = el("span",{class:"an-best__n"}, String(st.bestK));
+    const kRange = el("input",{type:"range", class:"an-range", min:"3", max:"15", step:"1"}); kRange.value = String(st.bestK);
     kRange.addEventListener("input", ()=>{ kVal.textContent = kRange.value; });
     kRange.addEventListener("change", ()=>{ st.bestK = +kRange.value; repaint(); });
     const withPay = A.filter(c=>anPayOf(c)).length;
-    const bestBox = el("div",{class:"an-box",style:"display:flex;flex-direction:column;gap:8px;"},
-      el("div",{class:"small"}, "Скільки найсильніших розмов дати ШІ: ", kVal), kRange,
+    const bestBox = el("div",{class:"an-box an-best"},
+      el("div",{class:"an-best__row"}, kVal, el("span",{class:"muted small"}, "найсильніших розмов дати ШІ")),
+      kRange,
       el("div",{class:"muted xs",style:"line-height:1.45;"}, pool.length
-        ? "Із "+pool.length+" розмов відібрано "+A.length+" (з бронню/оплатою: "+withPay+"): спершу з бронню, потім за оцінкою. ШІ розбере лише їх, назве одну найкращу й коротко скаже чому."
+        ? "Із "+pool.length+" розмов беру "+A.length+" (з бронню/оплатою: "+withPay+"). ШІ назве одну найкращу й коротко скаже чому."
         : "За цим фільтром немає розмов."));
-    left.replaceChildren(
+    left.replaceChildren(...[
       modeSw,
-      el("div",{class:"an-lbl"},"Що аналізуємо"),
-      anSampleCard("A", st.A, st, repaint, null),
+      el("div",{class:"an-lbl"}, bestOn ? "Де шукаємо" : "Що аналізуємо"),
+      anSampleCard("A", st.A, st, repaint, null, bestOn),
       bestOn ? null : (st.B ? anSampleCard("B", st.B, st, repaint, ()=>{ st.B=null; repaint(); }) : el("div",{}, el("div",{class:"muted xs",style:"margin-bottom:6px;"},"Порівняти з:"), cmpBtns)),
       el("div",{class:"an-lbl"},"Які розмови"), fmtSeg,
+      bestOn ? el("div",{class:"an-lbl"},"Скільки розмов дати ШІ") : null,
       bestOn ? bestBox : null,
-      el("div",{class:"an-lbl"}, bestOn ? "Що шукаємо (необов'язково)" : "Питання до ШІ"), ta,
+      el("div",{class:"an-lbl"}, bestOn ? "Що шукаємо" : "Питання до ШІ"), ta,
       el("div",{class:"an-box an-run"},
         el("div",{class:"small"}, "Вибірка A: "+A.length+(st.B ? " · B: "+B.length : "")+" розмов"),
         el("div",{class:"muted xs", style:"line-height:1.45;"}, "Оцінка вартості: до ≈ $"+est.toFixed(2)+" (нова розмова ≈ $"+AN_EST_DEEP.toFixed(3)+" один раз, сам звіт ≈ $"+AN_EST_REPORT.toFixed(3)+"). Розмови, розібрані раніше, повторно не платяться. Це оцінка за аудитом моделей, не замір."),
         whyBox, runBtn),
-      el("div",{class:"an-lbl"},"Історія"), histHost);
+      el("div",{class:"an-lbl"},"Історія"), histHost].filter(Boolean));
     paintHist();
   }
   function paintHist(){
@@ -3683,7 +3692,7 @@ function openAnalysisModal(){
     const samples = [mk("A",st.A,A)].concat(st.B ? [mk("B",st.B,B)] : []);
     try {
       const ref = await db.collection("analysisReports").add({ status:"pending", requestedBy:me, ts:firebase.firestore.FieldValue.serverTimestamp(),
-        question: st.mode==="best" ? anBestQ(String(st.question||"").trim().slice(0,300), A.length) : String(st.question||"").trim().slice(0,1000), maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
+        question: st.mode==="best" ? anBestQ(String(st.bq||"").trim().slice(0,300), A.length) : String(st.question||"").trim().slice(0,1000), maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
       st.busy = false; paintLeft(); openReport(ref.id); loadHist();
     } catch(e){ st.busy = false; paintLeft(); toast("Не вдалося створити заявку: "+((e&&e.message)||e).toString().slice(0,120),"err"); }
   }

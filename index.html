@@ -862,6 +862,18 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-hi__s{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap;line-height:1.35}
 .an-hi__q{font-size:12px;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
 .an-hi__f{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.an-hi{align-items:center;padding:8px 8px 8px 11px;margin-bottom:4px;gap:4px}
+.an-hi__main{gap:2px}
+.an-hi__title{margin:0;font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.an-hi__f{font-size:11.5px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:0 5px}
+.an-hi .btn{width:26px;height:26px;min-width:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;opacity:0;flex:0 0 auto;transition:opacity .12s}
+.an-hi .btn svg{width:14px;height:14px}
+.an-hi:hover .btn,.an-hi.is-active .btn{opacity:.75}
+.an-hi .btn:hover{opacity:1;background:var(--surface-2)}
+@media(hover:none){.an-hi .btn{opacity:.75}}
+.an-rz::after{display:none}
+.an-rz::before{content:"";position:absolute;left:2px;top:50%;width:5px;height:44px;margin-top:-22px;border-radius:3px;background:var(--border-strong,#3a3f5c);opacity:.7;transition:background .12s,opacity .12s,height .12s}
+.an-rz:hover::before,.an-wrap.is-drag .an-rz::before{background:var(--brand);opacity:1;height:60px;margin-top:-30px}
 .an-st--done{color:var(--success);font-weight:600}.an-st--error{color:var(--danger);font-weight:600}.an-st--pending,.an-st--running{color:var(--warn-text);font-weight:600}
 .an-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;vertical-align:middle}
 .an-dot--a{background:var(--brand)}.an-dot--b{background:#14b8a6}
@@ -3745,11 +3757,11 @@ function openAnalysisModal(openId){
     histHost.replaceChildren(...hist.map(h=>{
       const ss = h.samples||[];
       const when = h.ts&&h.ts.toDate ? h.ts.toDate().toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
-      const stIcon = h.status==="done" ? "✓ Готово" : h.status==="error" ? "⚠ Помилка" : "⏳ Рахується";
+      const stIcon = h.status==="done" ? "✓" : h.status==="error" ? "⚠ Помилка" : "⏳ Рахується";
       return el("div",{class:"an-hi"+(h.id===st.view?" is-active":""), onclick:()=>openReport(h.id)},
         el("div",{class:"an-hi__main"},
           el("div",{class:"an-hi__title"}, anTitleOf(h.question)),
-          el("div",{class:"an-hi__f xs"}, el("span",{class:"an-st an-st--"+(h.status||"x")}, stIcon), el("span",{class:"muted"}, "· "+when+(h.costUsd!=null ? " · $"+Number(h.costUsd).toFixed(3) : "")))),
+          el("div",{class:"an-hi__f xs"}, el("span",{class:"an-st an-st--"+(h.status||"x")}, stIcon), el("span",{class:"muted"}, when+(h.costUsd!=null ? " · $"+Number(h.costUsd).toFixed(3) : "")))),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Копіювати посилання на звіт", onclick:ev=>{ ev.stopPropagation(); anCopyLink(h.id); }}, ICONS.copy()),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Видалити з історії", onclick:async ev=>{
           ev.stopPropagation();

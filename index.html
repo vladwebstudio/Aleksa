@@ -3687,7 +3687,7 @@ function openAnalysisModal(openId){
       rows.push(el("div",{class:"an-chat__hi"},
         el("h3",{},"Що проаналізувати?"),
         el("p",{class:"muted"},"Напиши запит своїми словами. Я спершу коротко скажу, як його зрозумів, ти підтвердиш, і лише тоді піде в роботу. Аналіз іде за розшифровками розмов, а не за готовими оцінками."),
-        el("div",{class:"an-chat__chips"}, AN_CHIPS.map(t=>el("button",{class:"an-chip", type:"button", onclick:()=>{ chatTa.value=t; chatTa.focus(); }}, t)))));
+        ));
     }
     msgs.forEach((m,i)=>{
       if (m.r==="u"){ rows.push(el("div",{class:"an-msg an-msg--u"}, m.t)); return; }

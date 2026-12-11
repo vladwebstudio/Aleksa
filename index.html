@@ -4890,6 +4890,7 @@ function openPurgeModal(u, n, after){
 function renderSettings(root){
   const workerChip = el("span",{class:"chip chip--error"},"Перевіряю...");
   const workerInfo = el("div",{class:"muted small",style:"line-height:1.5;"},"");
+  const chanInfo = el("div",{style:"display:none;margin-top:8px;font-size:13px;line-height:1.5;"},"");
   const srvInfo = el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px;"});
   (function(){   // авто-обслуговування сервера: health/server (пише сам сервер раз на зміну / раз на годину)
     let x = null, loaded = false;
@@ -4973,6 +4974,15 @@ function renderSettings(root){
         workerChip.className = "chip chip--error"; workerChip.textContent = beat ? "Не відповідає" : "Не підключений";
       }
       const silent = beat && ageMin > 2.5;
+      const ch = d && d.ytChannel;
+      if (ch && ch.label){
+        const bad = (ch.bad||[]).length, ok = ch.kind==="proxy";
+        chanInfo.style.display = "";
+        chanInfo.replaceChildren(el("span",{class:"muted"},"Канал YouTube: "),
+          el("b",{style:"color:"+(ok?"var(--success,#4ade80)":"var(--warn,#f5b942)")+";"}, ch.label),
+          bad ? el("span",{class:"muted"}," · відкладено: "+bad+" (№ "+ch.bad.join(", ")+")") : null,
+          ch.last ? el("div",{class:"muted xs"},"Остання причина: "+ch.last) : null);
+      } else chanInfo.style.display = "none";
       workerInfo.textContent = beat
         ? "Останній сигнал: " + beat.toLocaleString("uk-UA") + " · у черзі: " + (d.queueLength ?? "—") + (d.lastError ? " · помилка: " + d.lastError : "")
           + (silent ? ". Воркер мовчить " + Math.round(ageMin) + " хв. Можливі причини: сервер вимкнений або без інтернету, воркер зупинився чи завис, база Firebase недоступна. Що робити: RUNBOOK, сценарії 1 і 6 (спершу спробуй systemctl restart aleksa-worker)." : "")
@@ -5176,7 +5186,7 @@ function renderSettings(root){
         el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"},
           el("span",{class:"muted small"},"Статус"),
           workerChip),
-        workerInfo, srvInfo),
+        workerInfo, chanInfo, srvInfo),
       historyCard
     )
   );

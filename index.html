@@ -822,7 +822,7 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-icobtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);cursor:pointer;transition:border-color .15s,color .15s}
 .an-icobtn:hover{border-color:var(--brand);color:var(--text)}
 .an-icobtn svg{width:16px;height:16px}
-.an-report{display:flex;flex-direction:column;gap:14px;max-width:980px}
+.an-report{display:flex;flex-direction:column;gap:14px;max-width:none}
 .an-h{margin:0 0 4px;font-size:22px;letter-spacing:-.01em;line-height:1.25}
 .an-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .an-tbl th,.an-tbl td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left}
@@ -903,10 +903,14 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-open:hover{background:var(--brand);}
 .an-open:hover .an-open__i{color:#fff}
 .an-wrap.is-collapsed .an-open{opacity:1;transform:none;pointer-events:auto}
-.an-wrap.is-collapsed .an-right{padding-top:64px}
 .an-hi .btn{position:absolute;right:6px;top:50%;margin-top:-13px;background:var(--surface-2)}
 .an-hi .btn+.btn{right:34px}
 .an-hi{position:relative;padding-right:12px}
+
+.an-open{left:0;top:50%;margin-top:-36px;width:26px;height:72px;padding:0;gap:0;justify-content:center;border-radius:0 14px 14px 0;border-left:0;background:var(--brand);box-shadow:4px 0 16px rgba(0,0,0,.35);transform:translateX(-100%)}
+.an-open__i{font-size:24px;line-height:1;color:#fff;margin-top:-2px}
+.an-open:hover{background:var(--brand);width:32px}
+.an-wrap.is-collapsed .an-open{transform:none}
 @media(max-width:700px){.an-open,.an-fold,.an-rz{display:none!important}}
 .an-left{scrollbar-width:thin;scrollbar-color:#343a5c transparent;padding:16px 10px 16px 14px;gap:10px}
 .an-left::-webkit-scrollbar{width:8px}
@@ -3701,7 +3705,7 @@ function openAnalysisModal(openId){
         el("div",{style:"display:flex;align-items:center;gap:10px;flex:1;min-width:0;"}, ICONS.brain(),
           el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Напиши, що проаналізувати, і ШІ розбере розмови за розшифровками"))),
         el("button",{class:"cv-modal__close", type:"button", title:"Закрити", onclick:()=>close()}, ICONS.x())),
-      (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right, el("button",{class:"an-open", type:"button", title:"Показати історію", onclick:()=>setLeft(true)}, el("span",{class:"an-open__i"},"☰"), el("span",{},"Історія"))))));
+      (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right, el("button",{class:"an-open", type:"button", title:"Показати історію", onclick:()=>setLeft(true)}, el("span",{class:"an-open__i"},"›"))))));
   const __bodyOv = document.body.style.overflow; document.body.style.overflow = "hidden";     // сторінка позаду не прокручується
   const onKey = e => { if (e.key==="Escape" && !document.querySelector(".modal-bg")) close(); };
   function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
@@ -3875,7 +3879,7 @@ function openAnalysisModal(openId){
         el("button",{class:"btn btn-ghost btn-sm", type:"button", disabled:anDis(!!d.cancelRequested), onclick:async()=>{ try{ await db.collection("analysisReports").doc(d.id).update({ cancelRequested:true }); toast("Скасовую…"); }catch(e){ toast("Не вдалося скасувати","err"); } }}, d.cancelRequested ? "Скасовую…" : "Скасувати")));
       return;
     }
-    right.replaceChildren(el("div",{style:"display:flex;justify-content:flex-end;margin-bottom:10px;max-width:980px;"},
+    right.replaceChildren(el("div",{style:"display:flex;justify-content:flex-end;margin-bottom:10px;"},
       el("button",{class:"an-icobtn", type:"button", title:"Копіювати посилання на звіт", onclick:()=>anCopyLink(d.id)}, ICONS.copy())), anRenderReport(d));
   }
   function openReport(id){

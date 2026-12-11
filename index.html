@@ -846,7 +846,13 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-chat{display:flex;flex-direction:column;height:100%;min-height:420px}
 .an-chat__msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 14px}
 .an-chat__in{display:flex;gap:10px;align-items:flex-end;padding-top:10px;border-top:1px solid var(--border)}
-.an-chat__ta{flex:1;min-height:52px;max-height:160px;resize:vertical}
+.an-chat__in{align-items:flex-end;gap:10px}
+.an-chat__ta{flex:1;min-height:44px;height:44px;max-height:112px;resize:none;overflow-y:auto;padding:11px 14px;line-height:22px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--border-strong,#3a3f5c) transparent}
+.an-chat__ta::-webkit-scrollbar{width:6px}
+.an-chat__ta::-webkit-scrollbar-track{background:transparent;margin:6px 0}
+.an-chat__ta::-webkit-scrollbar-thumb{background:var(--border-strong,#3a3f5c);border-radius:3px}
+.an-chat__ta::-webkit-scrollbar-thumb:hover{background:var(--brand)}
+.an-chat__in .btn{height:44px;padding:0 20px;flex:0 0 auto;box-shadow:none;display:inline-flex;align-items:center;justify-content:center}
 .an-chat__hi{max-width:640px;margin:20px auto 0;line-height:1.55}
 .an-chat__chips{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .an-chat__chips .an-chip{text-align:left;white-space:normal}
@@ -3676,7 +3682,7 @@ function openAnalysisModal(openId){
   }
   // ---------- чат: адмін пише, що треба; ШІ коротко повторює, як зрозумів; після «Так» іде аналіз ----------
   const chatMsgs = el("div",{class:"an-chat__msgs"});
-  const chatTa = el("textarea",{class:"an-ta an-chat__ta", rows:"2", maxlength:"500", placeholder:"Напиши, що проаналізувати…"});
+  const chatTa = el("textarea",{class:"an-ta an-chat__ta", rows:"1", maxlength:"500", placeholder:"Напиши, що проаналізувати…"});
   const chatSend = el("button",{class:"btn btn-primary", type:"button"}, "Надіслати");
   const chatBox = el("div",{class:"an-chat"}, chatMsgs, el("div",{class:"an-chat__in"}, chatTa, chatSend));
   const AN_CHIPS = ["Порівняй 5 останніх повних діагностик Влада і Ані: що в неї краще і де в мене провали",
@@ -3750,8 +3756,10 @@ function openAnalysisModal(openId){
       }, ()=>fin({ r:"a", t:"Не вдалося прочитати відповідь сервера." }));
     } catch(e){ fin({ r:"a", t:"Не вдалося надіслати: "+((e&&e.message)||e).toString().slice(0,120) }); }
   }
-  chatSend.addEventListener("click", sendChat);
-  chatTa.addEventListener("keydown", e=>{ if (e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
+  const chatFit = ()=>{ chatTa.style.height = "auto"; chatTa.style.height = Math.min(chatTa.scrollHeight, 112)+"px"; };
+  chatTa.addEventListener("input", chatFit);
+  chatSend.addEventListener("click", ()=>{ sendChat(); setTimeout(chatFit, 0); });
+  chatTa.addEventListener("keydown", e=>{ if (e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); setTimeout(chatFit, 0); } });
   function paintHist(){
     if (!hist.length){ histHost.replaceChildren(el("div",{class:"muted small"},"Поки порожньо. Запусти перший аналіз.")); return; }
     histHost.replaceChildren(...hist.map(h=>{

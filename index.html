@@ -4978,10 +4978,10 @@ function renderSettings(root){
       if (ch && ch.label){
         const bad = (ch.bad||[]).length, ok = ch.kind==="proxy";
         chanInfo.style.display = "";
-        chanInfo.replaceChildren(el("span",{class:"muted"},"Канал YouTube: "),
+        chanInfo.replaceChildren(...[el("span",{class:"muted"},"Канал YouTube: "),
           el("b",{style:"color:"+(ok?"var(--success,#4ade80)":"var(--warn,#f5b942)")+";"}, ch.label),
           bad ? el("span",{class:"muted"}," · відкладено: "+bad+" (№ "+ch.bad.join(", ")+")") : null,
-          ch.last ? el("div",{class:"muted xs"},"Остання причина: "+ch.last) : null);
+          ch.last ? el("div",{class:"muted xs"},"Остання причина: "+ch.last) : null].filter(Boolean));
       } else chanInfo.style.display = "none";
       workerInfo.textContent = beat
         ? "Останній сигнал: " + beat.toLocaleString("uk-UA") + " · у черзі: " + (d.queueLength ?? "—") + (d.lastError ? " · помилка: " + d.lastError : "")

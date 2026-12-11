@@ -3278,6 +3278,13 @@ function anPeople(){
     .sort((a,b)=>a.label.localeCompare(b.label,"uk"));
 }
 // Режим «Найкраща розмова»: з вибірки лишаємо k найсильніших (спершу з бронню/оплатою, далі за оцінкою): лише їх розбере ШІ
+function anQShort(q){
+  q = String(q||"");
+  let m = q.match(/ТОП-(\d+)/); if (m) return "🏆 Топ-"+m[1]+" найсильніших розмов";
+  if (q.indexOf("ЗАВДАННЯ: це")===0) return "🏆 Найкраща розмова";
+  m = q.match(/Запит адміна:\s*(.*?)\s*Оцінюй САМ/s); if (m) return "«"+m[1].slice(0,140)+"»";
+  return "«"+q.slice(0,140)+"»";
+}
 function anPayOf(c){ const p = c && c.digest && c.digest.p; return (p && p.s && p.s!=="none") ? 1 : 0; }
 function anBooked(c){ return !!(anPayOf(c) || (c && c.outcome==="won")); }   // є бронь/оплата або розмову закрито в розмові
 function anBest(list, k){   // лише розмови з бронню/закриттям, найновіші; бали не беремо: найкращу обирає ШІ за змістом
@@ -3716,7 +3723,7 @@ function openAnalysisModal(openId){
           ss.map((s,i)=>el("div",{class:"an-hi__s"}, anDot(i), el("b",{}, anName(s)),
             el("span",{class:"muted"}, "· "+anPer(s)+(anLast(s) ? " · "+anLast(s) : "")+" · "+(s.total||(s.callIds||[]).length)+" розм."))),
           el("div",{class:"an-hi__m muted xs"}, [...new Set(ss.map(s=>anFmtLbl(s.fmt)))].join(" / ")),
-          h.question ? el("div",{class:"an-hi__q", title:String(h.question)}, "«"+String(h.question)+"»") : null,
+          h.question ? el("div",{class:"an-hi__q", title:String(h.question)}, anQShort(h.question)) : null,
           el("div",{class:"an-hi__f xs"}, el("span",{class:"an-st an-st--"+(h.status||"x")}, stIcon), el("span",{class:"muted"}, "· "+when+(h.costUsd!=null ? " · $"+Number(h.costUsd).toFixed(3) : "")))),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Копіювати посилання на звіт", onclick:ev=>{ ev.stopPropagation(); anCopyLink(h.id); }}, ICONS.copy()),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Видалити з історії", onclick:async ev=>{

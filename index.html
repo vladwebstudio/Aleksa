@@ -783,7 +783,18 @@ button.pm-ok:hover,button.pm-mid:hover,button.pm-low:hover{box-shadow:inset 0 0 
   .navbar__item::after{content:attr(data-short);display:block}
 }
 /* «Аналіз» (адмін+): модалка на повне вікно */
-.an-wrap{display:grid;grid-template-columns:400px 1fr;flex:1;min-height:0}
+.an-wrap{display:grid;grid-template-columns:var(--anw,320px) 1fr;flex:1;min-height:0;position:relative}
+.an-wrap.is-collapsed .an-left{display:none}
+.an-wrap.is-collapsed{grid-template-columns:0 1fr}
+.an-wrap.is-drag{user-select:none;cursor:col-resize}
+.an-rz{position:absolute;top:0;bottom:0;left:calc(var(--anw,320px) - 4px);width:9px;cursor:col-resize;z-index:4}
+.an-rz::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--border)}
+.an-rz:hover::after,.an-wrap.is-drag .an-rz::after{width:3px;left:3px;background:var(--brand);border-radius:2px}
+.an-wrap.is-collapsed .an-rz{display:none}
+.an-tog{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--border);color:var(--text);cursor:pointer;font-size:16px;flex:0 0 auto}
+.an-tog:hover{border-color:var(--brand)}
+.an-hi__title{font-weight:600;font-size:14px;line-height:1.35;margin-bottom:4px;overflow-wrap:anywhere}
+@media(max-width:700px){.an-tog,.an-rz{display:none}}
 .an-left{border-right:1px solid var(--border);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;background:var(--surface-2)}
 .an-right{overflow:auto;padding:22px 28px}
 .an-lbl{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
@@ -3278,6 +3289,14 @@ function anPeople(){
     .sort((a,b)=>a.label.localeCompare(b.label,"uk"));
 }
 // Режим «Найкраща розмова»: з вибірки лишаємо k найсильніших (спершу з бронню/оплатою, далі за оцінкою): лише їх розбере ШІ
+function anTitleOf(q){   // назва чату з самого запиту
+  q = String(q||"");
+  const t = q.match(/⟦([^⟧]+)⟧/); if (t) return t[1];
+  let m = q.match(/ТОП-(\d+)/); if (m) return "Топ-"+m[1]+" розмов із закриттям";
+  if (q.indexOf("ЗАВДАННЯ: це")===0) return "Найкраща розмова із закриттям";
+  m = q.match(/Запит адміна:\s*(.*?)\s*Оцінюй САМ/s); if (m) return m[1].slice(0,60);
+  return q.slice(0,60) || "Аналіз";
+}
 function anQShort(q){
   q = String(q||"");
   let m = q.match(/ТОП-(\d+)/); if (m) return "🏆 Топ-"+m[1]+" найсильніших розмов";
@@ -3607,15 +3626,24 @@ function openAnalysisModal(openId){
   const people = anPeople();
   const st = { view:null, doc:null, busy:false, chat:[], thinking:false };
   let unsub = null, planUnsub = null, hist = __anHist || [];
+  let wrapEl, rzEl;
+  const AN_W_KEY = "alexa_an_left_w";
+  const anLeftOpen = ()=>!wrapEl.classList.contains("is-collapsed");
+  function setLeft(open, w){
+    wrapEl.classList.toggle("is-collapsed", !open);
+    if (w) wrapEl.style.setProperty("--anw", w+"px");
+    try { localStorage.setItem(AN_W_KEY, open ? String(w||parseInt(getComputedStyle(wrapEl).getPropertyValue("--anw"))||320) : "0"); } catch(_){}
+  }
   const left = el("div",{class:"an-left"}), right = el("div",{class:"an-right"}), histHost = el("div",{});
   const ov = el("div",{class:"cv-overlay an-overlay"},
     el("div",{class:"cv-modal"},
       el("div",{class:"cv-modal__header"},
+        el("button",{class:"an-tog", type:"button", title:"Показати / сховати історію", onclick:()=>setLeft(!anLeftOpen())}, "☰"),
         el("button",{class:"an-back", type:"button", onclick:()=>openReport(null)}, "← Назад"),
         el("div",{style:"display:flex;align-items:center;gap:10px;flex:1;min-width:0;"}, ICONS.brain(),
           el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Напиши, що проаналізувати, і ШІ розбере розмови за розшифровками"))),
         el("button",{class:"cv-modal__close", type:"button", title:"Закрити", onclick:()=>close()}, ICONS.x())),
-      el("div",{class:"an-wrap"}, left, right)));
+      (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right))));
   const __bodyOv = document.body.style.overflow; document.body.style.overflow = "hidden";     // сторінка позаду не прокручується
   const onKey = e => { if (e.key==="Escape" && !document.querySelector(".modal-bg")) close(); };
   function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
@@ -3720,10 +3748,7 @@ function openAnalysisModal(openId){
       const stIcon = h.status==="done" ? "✓ Готово" : h.status==="error" ? "⚠ Помилка" : "⏳ Рахується";
       return el("div",{class:"an-hi"+(h.id===st.view?" is-active":""), onclick:()=>openReport(h.id)},
         el("div",{class:"an-hi__main"},
-          ss.map((s,i)=>el("div",{class:"an-hi__s"}, anDot(i), el("b",{}, anName(s)),
-            el("span",{class:"muted"}, "· "+anPer(s)+(anLast(s) ? " · "+anLast(s) : "")+" · "+(s.total||(s.callIds||[]).length)+" розм."))),
-          el("div",{class:"an-hi__m muted xs"}, [...new Set(ss.map(s=>anFmtLbl(s.fmt)))].join(" / ")),
-          h.question ? el("div",{class:"an-hi__q", title:String(h.question)}, anQShort(h.question)) : null,
+          el("div",{class:"an-hi__title"}, anTitleOf(h.question)),
           el("div",{class:"an-hi__f xs"}, el("span",{class:"an-st an-st--"+(h.status||"x")}, stIcon), el("span",{class:"muted"}, "· "+when+(h.costUsd!=null ? " · $"+Number(h.costUsd).toFixed(3) : "")))),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Копіювати посилання на звіт", onclick:ev=>{ ev.stopPropagation(); anCopyLink(h.id); }}, ICONS.copy()),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Видалити з історії", onclick:async ev=>{
@@ -3821,6 +3846,11 @@ function openAnalysisModal(openId){
       question = ("ЗАВДАННЯ: ВІЛЬНИЙ ЗАПИТ. "+(sel.length>1 ? "Порівняй вибірку A ("+names[0]+") і вибірку B ("+names[1]+"). " : "")
         +"Запит адміна: "+(plan.task||plan.understood||"")+" Оцінюй САМ за змістом розмов (моменти з розшифровок), НЕ спирайся на готові бали й відсотки. Відповідай прямо: хто чи що сильніше, де конкретні провали, з прикладами.").slice(0,1000);
     }
+    const who2 = sel.map(x=>anWho(x.s.who));
+    const title = (plan.kind==="compare" ? "Порівняння: "+who2[0]+" і "+who2[1]
+      : plan.kind==="best" ? ((plan.topN>1 ? "Топ-"+plan.topN+" розмов" : "Найкраща розмова")+(sel[0].p.closedOnly?" із закриттям":"")+" · "+who2[0])
+      : String(plan.task||plan.understood||"Аналіз").slice(0,50)).slice(0,70);
+    question = (question.slice(0,1000-title.length-4) + "⟦"+title+"⟧");
     try {
       const ref = await db.collection("analysisReports").add({ status:"pending", requestedBy:me, ts:firebase.firestore.FieldValue.serverTimestamp(),
         question, maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
@@ -3829,6 +3859,14 @@ function openAnalysisModal(openId){
   }
 
   document.body.appendChild(ov); document.addEventListener("keydown", onKey, true);
+  try { const sv = parseInt(localStorage.getItem(AN_W_KEY)); if (sv===0) wrapEl.classList.add("is-collapsed"); else if (sv>=200) wrapEl.style.setProperty("--anw", Math.min(sv,640)+"px"); } catch(_){}
+  rzEl.addEventListener("pointerdown", e=>{
+    e.preventDefault(); wrapEl.classList.add("is-drag"); const x0 = wrapEl.getBoundingClientRect().left;
+    const mv = ev=>{ const w = ev.clientX - x0; wrapEl.style.setProperty("--anw", Math.max(200, Math.min(640, w))+"px"); };
+    const up = ev=>{ document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); wrapEl.classList.remove("is-drag");
+      const w = ev.clientX - x0; if (w < 140) setLeft(false); else setLeft(true, Math.max(200, Math.min(640, w))); };
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
   paintLeft(); paintRight();
   if (!__anHist) loadHist();
   if (openId) openReport(openId);

@@ -3266,13 +3266,14 @@ function anPeople(){
 }
 // Режим «Найкраща розмова»: з вибірки лишаємо k найсильніших (спершу з бронню/оплатою, далі за оцінкою): лише їх розбере ШІ
 function anPayOf(c){ const p = c && c.digest && c.digest.p; return (p && p.s && p.s!=="none") ? 1 : 0; }
-function anBest(list, k){
-  return list.filter(c=>typeof c.score==="number").sort((a,b)=>(anPayOf(b)-anPayOf(a)) || (b.score-a.score)).slice(0, Math.max(1, k||8));
+function anBest(list, k){   // бали НЕ беремо: спершу розмови з бронню/оплатою (найновіші), далі найповніші за тривалістю; сам вибір робить ШІ за змістом
+  const t = c => new Date(c.startedAt).getTime() || 0;
+  return list.slice().sort((a,b)=>(anPayOf(b)-anPayOf(a)) || (anPayOf(a) ? t(b)-t(a) : ((b.durationSec||0)-(a.durationSec||0)))).slice(0, Math.max(1, k||8));
 }
 function anBestQ(q0, n){
-  return ("ЗАВДАННЯ: це "+n+" найсильніших розмов (відібрано за бронню/оплатою й оцінкою). Обери з них ОДНУ найкращу за критерієм: "
+  return ("ЗАВДАННЯ: це "+n+" найсильніших розмов (відібрано за бронню/оплатою й повнотою). Обери з них ОДНУ найкращу за критерієм: "
     +(q0 || "ідеальна структура діагностики і є бронь чи оплата")
-    +". Відповідай КОРОТКО (до 6 речень, без довгого звіту): яка розмова (менеджер, клієнт, дата), таймкод моменту броні і чому саме вона найкраща; одним рядком — чим поступаються інші з топу.").slice(0,1000);
+    +". Оцінюй САМ за змістом розмови: уся структура, якість кожного етапу, чи справді є бронь/оплата. НЕ спирайся на готові бали й відсотки з попередніх аналізів, ігноруй їх. Відповідай КОРОТКО (до 6 речень, без довгого звіту): яка розмова (менеджер, клієнт, дата), таймкод моменту броні і чому саме вона найкраща; одним рядком — чим поступаються інші з топу.").slice(0,1000);
 }
 function anSampleCard(label, s, st, repaint, onRemove, simple){
   const people = (s.who==="" ? [{ value:"", label:"Обери менеджера" }] : []).concat([{ value:"all", label:"Уся команда" }], anPeople());
@@ -3446,6 +3447,12 @@ function anAskBlock(d){
     el("div",{class:"an-ask__comp"},
       el("div",{class:"an-ask__row"}, ta, btn)));
 }
+function anCopyLink(id){
+  const url = location.origin+location.pathname+"#/analysis/"+id;
+  const ok = () => toast("Посилання скопійовано","ok");
+  const fb = () => { try { const t=document.createElement("textarea"); t.value=url; t.style.cssText="position:fixed;opacity:0;"; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); ok(); } catch(_){ toast("Не вдалося скопіювати","err"); } };
+  try { navigator.clipboard.writeText(url).then(ok, fb); } catch(_){ fb(); }
+}
 function anRenderReport(d){
   const r = d.result||{}, st = r.stats||{}, hasB = !!st.B, m = r.meta||{}, ss = d.samples||[];
   const nm = { A:anName(ss[0]), B:anName(ss[1]) };
@@ -3494,7 +3501,7 @@ function anRenderReport(d){
   return el("div",{class:"an-report"}, blocks);
 }
 
-function openAnalysisModal(){
+function openAnalysisModal(openId){
   if (!activeUser || activeUser.role===ROLES.MANAGER || document.querySelector(".an-overlay")) return;
   const me = String(activeUser.email||"").toLowerCase();
   const people = anPeople();
@@ -3569,7 +3576,7 @@ function openAnalysisModal(){
       el("div",{class:"an-best__row"}, kVal, el("span",{class:"muted small"}, "найсильніших розмов дати ШІ")),
       kRange,
       el("div",{class:"muted xs",style:"line-height:1.45;"}, pool.length
-        ? "Із "+pool.length+" розмов беру "+A.length+" (з бронню/оплатою: "+withPay+"). ШІ назве одну найкращу й коротко скаже чому."
+        ? "Із "+pool.length+" розмов беру "+A.length+" (з бронню/оплатою: "+withPay+"; решту добираю найповнішими). Бали не враховую: ШІ сам читає розмови й вирішує."
         : "За цим фільтром немає розмов."));
     left.replaceChildren(...[
       modeSw,
@@ -3600,6 +3607,7 @@ function openAnalysisModal(){
           el("div",{class:"an-hi__m muted xs"}, [...new Set(ss.map(s=>anFmtLbl(s.fmt)))].join(" / ")),
           h.question ? el("div",{class:"an-hi__q", title:String(h.question)}, "«"+String(h.question)+"»") : null,
           el("div",{class:"an-hi__f xs"}, el("span",{class:"an-st an-st--"+(h.status||"x")}, stIcon), el("span",{class:"muted"}, "· "+when+(h.costUsd!=null ? " · $"+Number(h.costUsd).toFixed(3) : "")))),
+        el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Копіювати посилання на звіт", onclick:ev=>{ ev.stopPropagation(); anCopyLink(h.id); }}, ICONS.copy()),
         el("button",{class:"btn btn-ghost btn-sm", type:"button", title:"Видалити з історії", onclick:async ev=>{
           ev.stopPropagation();
           if (!(await confirmModal("Видалити звіт?", "Запис зникне з історії. Збережені розбори розмов лишаться.", "Видалити"))) return;
@@ -3663,7 +3671,8 @@ function openAnalysisModal(){
         el("button",{class:"btn btn-ghost btn-sm", type:"button", disabled:anDis(!!d.cancelRequested), onclick:async()=>{ try{ await db.collection("analysisReports").doc(d.id).update({ cancelRequested:true }); toast("Скасовую…"); }catch(e){ toast("Не вдалося скасувати","err"); } }}, d.cancelRequested ? "Скасовую…" : "Скасувати")));
       return;
     }
-    right.replaceChildren(anRenderReport(d));
+    right.replaceChildren(el("div",{style:"display:flex;justify-content:flex-end;margin-bottom:10px;"},
+      el("button",{class:"btn btn-ghost btn-sm", type:"button", onclick:()=>anCopyLink(d.id)}, ICONS.copy(), " Копіювати посилання")), anRenderReport(d));
   }
   function openReport(id){
     if (unsub){ try{unsub();}catch(_){} unsub=null; }
@@ -3682,7 +3691,7 @@ function openAnalysisModal(){
     if (st.busy) return;
     {   // підтвердження завжди: запуск платний
       const lab = (k,st,arr)=>(k?"Вибірка B":"Вибірка A")+": "+anWho(st.who)+", "+anPeriodLabel(st)+" — "+Math.min(arr.length,AN_MAX_CALLS)+" розм.";
-      const txt = lab(0,st.A,A)+(st.B ? "\n"+lab(1,st.B,B) : "")+(st.mode==="best" ? "\nРежим: найкраща розмова (топ за бронню й оцінкою)" : "")+"\nФормат: "+anFmtLbl(st.fmt)+"\nОцінка вартості: до ≈ $"+est.toFixed(2)+" (розмови, розібрані раніше, повторно не платяться).";
+      const txt = lab(0,st.A,A)+(st.B ? "\n"+lab(1,st.B,B) : "")+(st.mode==="best" ? "\nРежим: найкраща розмова (відбір за бронню й повнотою, без балів)" : "")+"\nФормат: "+anFmtLbl(st.fmt)+"\nОцінка вартості: до ≈ $"+est.toFixed(2)+" (розмови, розібрані раніше, повторно не платяться).";
       if (!(await confirmModal("Точно запустити аналіз?", txt, "Так, запустити"))) return;
     }
     st.busy = true; paintLeft();
@@ -3700,6 +3709,7 @@ function openAnalysisModal(){
   document.body.appendChild(ov); document.addEventListener("keydown", onKey, true);
   paintLeft(); paintRight();
   if (!__anHist) loadHist();
+  if (openId) openReport(openId);
 }
 
 function renderProgress(root){
@@ -5887,7 +5897,12 @@ function render(){
         el("button",{class:"btn btn-ghost",onclick:()=>auth.signOut()},"Вийти"))));
     return;
   }
-  const { route, arg } = parseHash();
+  let { route, arg } = parseHash();
+  if (route==="analysis"){   // посилання на звіт: #/analysis/<id> → сторінка «Прогрес» + відкритий звіт
+    window.__anDeepId = arg || null;
+    try { history.replaceState(null, "", location.pathname+location.search+"#/progress"); } catch(_){}
+    route = "progress"; arg = null;
+  }
   // Fullscreen branch: do NOT build navbar/shell
   if (route==="calls" && arg){
     const allowed0 = new Set(MENU_BY_ROLE[activeUser.role]||[]);
@@ -5926,7 +5941,7 @@ function render(){
   Promise.resolve(fn(view)).catch(err=>{
     console.error(err);
     view.replaceChildren(el("div",{class:"card"},"Помилка: "+(err.message||err)));
-  });
+  }).then(()=>{ if (window.__anDeepId){ const id = window.__anDeepId; window.__anDeepId = null; try { openAnalysisModal(id); } catch(_){} } });
 }
 window.addEventListener("hashchange", render);
 window.addEventListener(CALLS_CHANGED_EVT, ()=>{

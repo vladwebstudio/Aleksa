@@ -784,8 +784,7 @@ button.pm-ok:hover,button.pm-mid:hover,button.pm-low:hover{box-shadow:inset 0 0 
 }
 /* «Аналіз» (адмін+): модалка на повне вікно */
 .an-wrap{display:grid;grid-template-columns:var(--anw,320px) 1fr;flex:1;min-height:0;position:relative}
-.an-wrap.is-collapsed .an-left{display:none}
-.an-wrap.is-collapsed{grid-template-columns:minmax(0,1fr)}
+.an-wrap.is-collapsed{grid-template-columns:0px minmax(0,1fr)}
 .an-wrap.is-drag{user-select:none;cursor:col-resize}
 .an-rz{position:absolute;top:0;bottom:0;left:calc(var(--anw,320px) - 4px);width:9px;cursor:col-resize;z-index:4}
 .an-rz::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--border)}
@@ -886,6 +885,26 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-rz{left:calc(var(--anw,320px) - 7px);width:14px}
 .an-rz::before{left:5px;width:4px;height:40px;margin-top:-20px;border-radius:4px;background:#4a5080;opacity:.9;transition:background-color .15s ease,transform .15s ease}
 .an-rz:hover::before,.an-wrap.is-drag .an-rz::before{height:40px;margin-top:-20px;background:var(--brand);opacity:1;transform:scaleX(1.5)}
+
+.an-wrap{transition:grid-template-columns .3s cubic-bezier(.4,0,.2,1)}
+.an-wrap.is-drag{transition:none}
+.an-left{min-width:0;transition:opacity .2s ease,padding .3s ease}
+.an-wrap.is-collapsed .an-left{opacity:0;padding-left:0;padding-right:0;overflow:hidden;pointer-events:none;border-right-color:transparent}
+.an-rz{transition:opacity .2s}
+.an-left__top{display:flex;gap:8px;align-items:center}
+.an-left__top .btn{flex:1}
+.an-fold{flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-size:20px;line-height:1;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.an-fold:hover{border-color:var(--brand);color:var(--text)}
+.an-open{position:absolute;left:14px;top:14px;z-index:6;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 12px;border-radius:19px;border:1px solid var(--brand);background:var(--surface-2);color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);opacity:0;transform:translateX(-14px) scale(.96);pointer-events:none;transition:opacity .25s ease .12s,transform .3s cubic-bezier(.2,.9,.3,1.2) .12s,background .15s}
+.an-open__i{font-size:15px;color:var(--brand)}
+.an-open:hover{background:var(--brand);}
+.an-open:hover .an-open__i{color:#fff}
+.an-wrap.is-collapsed .an-open{opacity:1;transform:none;pointer-events:auto}
+.an-wrap.is-collapsed .an-right{padding-top:64px}
+.an-hi .btn{position:absolute;right:6px;top:50%;margin-top:-13px;background:var(--surface-2)}
+.an-hi .btn+.btn{right:34px}
+.an-hi{position:relative;padding-right:12px}
+@media(max-width:700px){.an-open,.an-fold,.an-rz{display:none!important}}
 .an-left{scrollbar-width:thin;scrollbar-color:#343a5c transparent;padding:16px 10px 16px 14px;gap:10px}
 .an-left::-webkit-scrollbar{width:8px}
 .an-left::-webkit-scrollbar-track{background:transparent}
@@ -3675,12 +3694,11 @@ function openAnalysisModal(openId){
   const ov = el("div",{class:"cv-overlay an-overlay"},
     el("div",{class:"cv-modal"},
       el("div",{class:"cv-modal__header"},
-        el("button",{class:"an-tog", type:"button", title:"Показати / сховати історію", onclick:()=>setLeft(!anLeftOpen())}, "☰"),
         el("button",{class:"an-back", type:"button", onclick:()=>openReport(null)}, "← Назад"),
         el("div",{style:"display:flex;align-items:center;gap:10px;flex:1;min-width:0;"}, ICONS.brain(),
           el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Напиши, що проаналізувати, і ШІ розбере розмови за розшифровками"))),
         el("button",{class:"cv-modal__close", type:"button", title:"Закрити", onclick:()=>close()}, ICONS.x())),
-      (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right))));
+      (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right, el("button",{class:"an-open", type:"button", title:"Показати історію", onclick:()=>setLeft(true)}, el("span",{class:"an-open__i"},"☰"), el("span",{},"Історія"))))));
   const __bodyOv = document.body.style.overflow; document.body.style.overflow = "hidden";     // сторінка позаду не прокручується
   const onKey = e => { if (e.key==="Escape" && !document.querySelector(".modal-bg")) close(); };
   function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
@@ -3695,7 +3713,8 @@ function openAnalysisModal(openId){
   }
   function paintLeft(){
     left.replaceChildren(
-      el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); }}, "+ Новий чат"),
+      el("div",{class:"an-left__top"}, el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); }}, "+ Новий чат"),
+        el("button",{class:"an-fold", type:"button", title:"Сховати історію", onclick:()=>setLeft(false)}, "‹")),
       el("div",{class:"an-lbl"},"Історія"), histHost);
     paintHist();
   }
@@ -3898,7 +3917,7 @@ function openAnalysisModal(openId){
   }
 
   document.body.appendChild(ov); document.addEventListener("keydown", onKey, true);
-  try { const sv = parseInt(localStorage.getItem(AN_W_KEY)); if (sv===0) wrapEl.classList.add("is-collapsed"); else if (sv>=200) wrapEl.style.setProperty("--anw", Math.min(sv,640)+"px"); } catch(_){}
+  try { const sv = parseInt(localStorage.getItem(AN_W_KEY)); if (sv===0 && window.innerWidth>700) wrapEl.classList.add("is-collapsed"); else if (sv>=200) wrapEl.style.setProperty("--anw", Math.min(sv,640)+"px"); } catch(_){}
   rzEl.addEventListener("pointerdown", e=>{
     e.preventDefault(); wrapEl.classList.add("is-drag"); const x0 = wrapEl.getBoundingClientRect().left;
     const mv = ev=>{ const w = ev.clientX - x0; wrapEl.style.setProperty("--anw", Math.max(200, Math.min(640, w))+"px"); };

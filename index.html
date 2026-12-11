@@ -3611,7 +3611,7 @@ function openAnalysisModal(openId){
     const runBtn = el("button",{class:"btn btn-primary", type:"button", disabled:anDis(!canRun), onclick:()=>run(A,B,est)}, st.busy ? "Створюю заявку…" : "Запустити аналіз");
     const whyBox = why.length ? el("div",{class:"an-why"}, why.map(t=>el("div",{}, "• "+t))) : null;
     const modeSw = el("div",{class:"period-seg an-seg an-seg--2"}, [["classic","Аналіз"],["best","Найкраща розмова"]].map(([k,l])=>
-      el("button",{type:"button", class:st.mode===k?"is-active":"", onclick:()=>{ st.mode=k; if (k==="best") st.B=null; repaint(); }}, l)));
+      el("button",{type:"button", class:st.mode===k?"is-active":"", onclick:()=>{ st.mode=k; if (k==="best"){ st.B=null; if (!st.A.period) st.A.period="all"; } repaint(); }}, l)));
     const kVal = el("span",{class:"an-best__n"}, String(st.bestK));
     const kRange = el("input",{type:"range", class:"an-range", min:"3", max:"30", step:"1"}); kRange.value = String(st.bestK);
     kRange.addEventListener("input", ()=>{ kVal.textContent = kRange.value; });

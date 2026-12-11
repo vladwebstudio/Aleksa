@@ -785,7 +785,7 @@ button.pm-ok:hover,button.pm-mid:hover,button.pm-low:hover{box-shadow:inset 0 0 
 /* «Аналіз» (адмін+): модалка на повне вікно */
 .an-wrap{display:grid;grid-template-columns:var(--anw,320px) 1fr;flex:1;min-height:0;position:relative}
 .an-wrap.is-collapsed .an-left{display:none}
-.an-wrap.is-collapsed{grid-template-columns:0 1fr}
+.an-wrap.is-collapsed{grid-template-columns:minmax(0,1fr)}
 .an-wrap.is-drag{user-select:none;cursor:col-resize}
 .an-rz{position:absolute;top:0;bottom:0;left:calc(var(--anw,320px) - 4px);width:9px;cursor:col-resize;z-index:4}
 .an-rz::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--border)}
@@ -3686,7 +3686,7 @@ function openAnalysisModal(openId){
     if (!msgs.length){
       rows.push(el("div",{class:"an-chat__hi"},
         el("h3",{},"Що проаналізувати?"),
-        el("p",{class:"muted"},"Напиши запит своїми словами. Я спершу коротко скажу, як його зрозумів, ти підтвердиш, і лише тоді піде в роботу. Аналіз іде за розшифровками розмов, а не за готовими оцінками."),
+        el("p",{class:"muted"},"Напиши свій запит, і я почну аналіз."),
         ));
     }
     msgs.forEach((m,i)=>{

@@ -3485,9 +3485,9 @@ function anRenderBest(d){
   }
   blocks.push(el("div",{class:"card an-ans"}, el("div",{class:"an-lbl"}, best ? "Чому вона сильніша за решту" : "Відповідь ШІ"),
     el("div",{class:"an-ans__t"}, r.answer || r.headline || "Відповіді немає")));
-  blocks.push(el("div",{class:"card"},
-    el("div",{class:"an-lbl"}, "Усі розмови з бронню чи закриттям ("+calls.length+")"),
-    el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:8px;"},
+  blocks.push(el("details",{class:"card"},
+    el("summary",{class:"an-lbl",style:"cursor:pointer;margin:0;"}, "З яких розмов обирав ШІ ("+calls.length+")"),
+    el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:10px;"},
       calls.map(c=>el("div",{style:"display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;"+(best&&c.id===best.id?"border-color:var(--brand);background:var(--brand-soft);":""), onclick:()=>open(c)},
         el("div",{style:"flex:1;min-width:0;"},
           el("div",{style:"font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"}, (best&&c.id===best.id?"🏆 ":"")+ttl(c)),

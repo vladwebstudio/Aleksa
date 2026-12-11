@@ -4980,7 +4980,7 @@ function renderSettings(root){
         chanInfo.style.display = "";
         chanInfo.replaceChildren(...[el("span",{class:"muted"},"Канал YouTube: "),
           el("b",{style:"color:"+(ok?"var(--success,#4ade80)":"var(--warn,#f5b942)")+";"}, ch.label),
-          bad ? el("span",{class:"muted"}," · відкладено: "+bad+" (№ "+ch.bad.join(", ")+")") : null,
+          bad ? el("span",{class:"muted"}," · не пускає YouTube: №"+ch.bad.join(", ")) : null,
           ch.last ? el("div",{class:"muted xs"},"Остання причина: "+ch.last) : null].filter(Boolean));
       } else chanInfo.style.display = "none";
       workerInfo.textContent = beat

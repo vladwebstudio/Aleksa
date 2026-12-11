@@ -832,6 +832,19 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-prog{max-width:520px;margin:40px auto;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .an-pbar{width:100%;height:10px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
 .an-pbar>div{height:100%;background:var(--brand);transition:width .4s var(--ease)}
+.an-chat{display:flex;flex-direction:column;height:100%;min-height:420px}
+.an-chat__msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 14px}
+.an-chat__in{display:flex;gap:10px;align-items:flex-end;padding-top:10px;border-top:1px solid var(--border)}
+.an-chat__ta{flex:1;min-height:52px;max-height:160px;resize:vertical}
+.an-chat__hi{max-width:640px;margin:20px auto 0;line-height:1.55}
+.an-chat__chips{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.an-chat__chips .an-chip{text-align:left;white-space:normal}
+.an-msg{max-width:78%;padding:10px 14px;border-radius:14px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.an-msg--u{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+.an-msg--a{align-self:flex-start;background:var(--surface-2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.an-plan{margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.an-msg__b{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+@media(max-width:700px){.an-msg{max-width:92%}}
 .an-empty{max-width:640px;margin:30px auto;line-height:1.55}
 .an-hi{align-items:flex-start}
 .an-hi__main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
@@ -3533,7 +3546,7 @@ function anRenderBest(d){
   return el("div",{class:"an-report"}, blocks);
 }
 function anRenderReport(d){
-  if (String(d.question||"").indexOf("ЗАВДАННЯ:")===0) return anRenderBest(d);
+  if (String(d.question||"").indexOf("ЗАВДАННЯ:")===0 && String(d.question||"").indexOf("ЗАВДАННЯ: ВІЛЬНИЙ")!==0) return anRenderBest(d);
   const r = d.result||{}, st = r.stats||{}, hasB = !!st.B, m = r.meta||{}, ss = d.samples||[];
   const nm = { A:anName(ss[0]), B:anName(ss[1]) };
   const sevCls = { critical:"badge--error", warn:"badge--retry", ok:"badge--done" }, sevTx = { critical:"Критично", warn:"Увага", ok:"Добре" };
@@ -3585,21 +3598,20 @@ function openAnalysisModal(openId){
   if (!activeUser || activeUser.role===ROLES.MANAGER || document.querySelector(".an-overlay")) return;
   const me = String(activeUser.email||"").toLowerCase();
   const people = anPeople();
-  const st = { A:{ who:"all", period:"", from:null, to:null },     // за замовчуванням уся команда (можна обрати менеджера); період адмін вибирає сам
-               B:null, fmt:"full", question:"", view:null, doc:null, busy:false, mode:"classic", bestK:30, topN:5, bq:"Ідеальна структура діагностики: усі етапи пройдені по порядку й добре, кожен етап зроблений предметно, а не формально. Клієнт у кінці вніс бронь чи оплату, і це видно з розмови." };
-  let unsub = null, hist = __anHist || [];
+  const st = { view:null, doc:null, busy:false, chat:[], thinking:false };
+  let unsub = null, planUnsub = null, hist = __anHist || [];
   const left = el("div",{class:"an-left"}), right = el("div",{class:"an-right"}), histHost = el("div",{});
   const ov = el("div",{class:"cv-overlay an-overlay"},
     el("div",{class:"cv-modal"},
       el("div",{class:"cv-modal__header"},
         el("button",{class:"an-back", type:"button", onclick:()=>openReport(null)}, "← Назад"),
         el("div",{style:"display:flex;align-items:center;gap:10px;flex:1;min-width:0;"}, ICONS.brain(),
-          el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Глибокий розбір розмов за повною розшифровкою і порівняння"))),
+          el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Напиши, що проаналізувати, і ШІ розбере розмови за розшифровками"))),
         el("button",{class:"cv-modal__close", type:"button", title:"Закрити", onclick:()=>close()}, ICONS.x())),
       el("div",{class:"an-wrap"}, left, right)));
   const __bodyOv = document.body.style.overflow; document.body.style.overflow = "hidden";     // сторінка позаду не прокручується
   const onKey = e => { if (e.key==="Escape" && !document.querySelector(".modal-bg")) close(); };
-  function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
+  function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
 
   function prevPeriodOf(s){
     if (!s.period || s.period==="all") return null;
@@ -3610,78 +3622,89 @@ function openAnalysisModal(openId){
     return { who:s.who, period:"custom", from:new Date(f0.getTime()-len), to:new Date(f0.getTime()-86400000) };
   }
   function paintLeft(){
-    const repaint = () => paintLeft();
-    const bestOn = st.mode==="best";
-    const pool = anSelect(st.A, st.fmt);
-    const A = bestOn ? anBest(pool, st.bestK) : pool, B = (!bestOn && st.B) ? anSelect(st.B, st.fmt) : [];
-    const nA = Math.min(A.length, AN_MAX_CALLS), nB = Math.min(B.length, AN_MAX_CALLS);
-    const est = (nA+nB)*AN_EST_DEEP + AN_EST_REPORT;
-    const qOk = bestOn || String(st.question||"").trim().length>=5;
-    const why = [];
-    if (!st.A.who) why.push("Вибірка A: обери менеджера");
-    else if (!st.A.period) why.push("Вибірка A: обери період");
-    else if (!nA) why.push(bestOn ? "У цій вибірці немає розмов з бронню чи закриттям" : "Вибірка A: за цим фільтром немає готових розмов");
-    if (st.B){ if (!st.B.who) why.push("Вибірка B: обери менеджера"); else if (!st.B.period) why.push("Вибірка B: обери період"); else if (!nB) why.push("Вибірка B: за цим фільтром немає готових розмов"); }
-    if (!qOk) why.push("Напиши питання до ШІ (хоча б кілька слів)");
-    const canRun = !st.busy && !why.length;
-    const pp = prevPeriodOf(st.A);
-    const other = people.find(p=>p.value!==st.A.who);
-    const cmpBtns = el("div",{class:"an-chips"},
-      el("button",{class:"btn btn-ghost btn-sm", type:"button", disabled:anDis(!other || !st.A.who || !st.A.period), onclick:()=>{ st.B = Object.assign({}, st.A, { who:other.value }); repaint(); }}, "+ З іншим менеджером (той самий період)"),
-      el("button",{class:"btn btn-ghost btn-sm", type:"button", disabled:anDis(!pp||!st.A.who||st.A.who==="all"), title:pp?"":"Для «Весь час» попереднього періоду немає", onclick:()=>{ st.B = pp; repaint(); }}, "+ З попереднім періодом"));
-    const fmtSeg = el("div",{class:"period-seg an-seg an-seg--3"}, AN_FORMATS.map(f=>el("button",{type:"button", class:st.fmt===f.key?"is-active":"", onclick:()=>{ st.fmt=f.key; repaint(); }}, f.label)));
-    const qs = (st.B ? ["Чим сильніший менеджер B?","Чому в одного виходить продавати, а в іншого ні?","Що я кажу не так або зайве?"]
-                     : ["Чому не закриваються?","Що я кажу не так або зайве?","Яких питань мені бракує в розмові?"]);
-    const ta = el("textarea",{class:"an-ta", rows:"4", maxlength:"1000", placeholder:"Що з'ясувати? Наприклад: чому зараз не закриваються: вина клієнтів чи моя?"});
-    if (bestOn){ ta.placeholder = "Що вважати найкращою розмовою?"; ta.rows = 4; }
-    const qk = bestOn ? "bq" : "question";
-    ta.value = st[qk];
-    ta.addEventListener("input", ()=>{
-      st[qk] = ta.value;
-      if (!bestOn && (String(st.question).trim().length>=5) !== qOk){     // перетнули поріг «питання заповнене»: оновити кнопку й підказки
-        repaint(); const t = left.querySelector(".an-ta");
-        if (t){ t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch(_){} }
-      }
-    });
-    const runBtn = el("button",{class:"btn btn-primary", type:"button", disabled:anDis(!canRun), onclick:()=>run(A,B,est)}, st.busy ? "Створюю заявку…" : "Запустити аналіз");
-    const whyBox = why.length ? el("div",{class:"an-why"}, why.map(t=>el("div",{}, "• "+t))) : null;
-    const modeSw = el("div",{class:"period-seg an-seg an-seg--2"}, [["classic","Аналіз"],["best","Найкраща розмова"]].map(([k,l])=>
-      el("button",{type:"button", class:st.mode===k?"is-active":"", onclick:()=>{ st.mode=k; if (k==="best"){ st.B=null; if (!st.A.period) st.A.period="all"; } repaint(); }}, l)));
-    const kVal = el("span",{class:"an-best__n"}, String(st.bestK));
-    const kRange = el("input",{type:"range", class:"an-range", min:"3", max:"30", step:"1"}); kRange.value = String(st.bestK);
-    kRange.addEventListener("input", ()=>{ kVal.textContent = kRange.value; });
-    kRange.addEventListener("change", ()=>{ st.bestK = +kRange.value; repaint(); });
-    const tVal = el("span",{class:"an-best__n"}, String(st.topN));
-    const tRange = el("input",{type:"range", class:"an-range", min:"1", max:"10", step:"1"}); tRange.value = String(st.topN);
-    tRange.addEventListener("input", ()=>{ tVal.textContent = tRange.value; });
-    tRange.addEventListener("change", ()=>{ st.topN = +tRange.value; repaint(); });
-    const topBox = el("div",{class:"an-box an-best"},
-      el("div",{class:"an-best__row"}, tVal, el("span",{class:"muted small"}, "найсильніших показати списком")), tRange);
-    const withPay = A.filter(c=>anPayOf(c)).length;
-    const bestBox = el("div",{class:"an-box an-best"},
-      el("div",{class:"an-best__row"}, kVal, el("span",{class:"muted small"}, "розмов з бронню максимум (найновіші)")),
-      kRange,
-      el("div",{class:"muted xs",style:"line-height:1.45;"}, pool.length
-        ? "Розмов з бронню чи закриттям у вибірці: "+pool.filter(anBooked).length+". Беру "+A.length+". Без брони розмови не беру. Бали не враховую: ШІ сам читає розмови й обирає найсильнішу."
-        : "За цим фільтром немає розмов."));
-    left.replaceChildren(...[
-      modeSw,
-      el("div",{class:"an-lbl"}, bestOn ? "Де шукаємо" : "Що аналізуємо"),
-      anSampleCard("A", st.A, st, repaint, null, bestOn),
-      bestOn ? null : (st.B ? anSampleCard("B", st.B, st, repaint, ()=>{ st.B=null; repaint(); }) : el("div",{}, el("div",{class:"muted xs",style:"margin-bottom:6px;"},"Порівняти з:"), cmpBtns)),
-      el("div",{class:"an-lbl"},"Які розмови"), fmtSeg,
-      bestOn ? el("div",{class:"an-lbl"},"Скільки розмов з бронню брати") : null,
-      bestOn ? bestBox : null,
-      bestOn ? el("div",{class:"an-lbl"},"Скільки найкращих показати") : null,
-      bestOn ? topBox : null,
-      el("div",{class:"an-lbl"}, bestOn ? "Що шукаємо" : "Питання до ШІ"), ta,
-      el("div",{class:"an-box an-run"},
-        el("div",{class:"small"}, "Вибірка A: "+A.length+(st.B ? " · B: "+B.length : "")+" розмов"),
-        el("div",{class:"muted xs", style:"line-height:1.45;"}, "Оцінка вартості: до ≈ $"+est.toFixed(2)+" (нова розмова ≈ $"+AN_EST_DEEP.toFixed(3)+" один раз, сам звіт ≈ $"+AN_EST_REPORT.toFixed(3)+"). Розмови, розібрані раніше, повторно не платяться. Це оцінка за аудитом моделей, не замір."),
-        whyBox, runBtn),
-      el("div",{class:"an-lbl"},"Історія"), histHost].filter(Boolean));
+    left.replaceChildren(
+      el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); }}, "+ Новий чат"),
+      el("div",{class:"an-lbl"},"Історія"), histHost);
     paintHist();
   }
+  // ---------- чат: адмін пише, що треба; ШІ коротко повторює, як зрозумів; після «Так» іде аналіз ----------
+  const chatMsgs = el("div",{class:"an-chat__msgs"});
+  const chatTa = el("textarea",{class:"an-ta an-chat__ta", rows:"2", maxlength:"500", placeholder:"Напиши, що проаналізувати…"});
+  const chatSend = el("button",{class:"btn btn-primary", type:"button"}, "Надіслати");
+  const chatBox = el("div",{class:"an-chat"}, chatMsgs, el("div",{class:"an-chat__in"}, chatTa, chatSend));
+  const AN_CHIPS = ["Порівняй 5 останніх повних діагностик Влада і Ані: що в неї краще і де в мене провали",
+                    "Візьми всі розмови із закриттям, дай топ-3 найсильніших",
+                    "Де менеджери найчастіше провалюють діагностику за останній місяць?"];
+  function planSel(plan){
+    return (plan.samples||[]).map(p=>{
+      const s = { who:p.manager||"all", period:p.period||"all", from:null, to:null, limit:0 };
+      let list = anSelect(s, p.fmt||"full");
+      if (p.closedOnly) list = list.filter(anBooked);
+      const cap = p.limit>0 ? p.limit : (plan.kind==="best" ? 40 : 60);
+      return { s, p, list: list.slice(0, cap) };
+    });
+  }
+  function planEst(sel){ return sel.reduce((n,x)=>n+x.list.length,0)*AN_EST_DEEP + AN_EST_REPORT; }
+  function paintChat(){
+    const msgs = st.chat;
+    const rows = [];
+    if (!msgs.length){
+      rows.push(el("div",{class:"an-chat__hi"},
+        el("h3",{},"Що проаналізувати?"),
+        el("p",{class:"muted"},"Напиши запит своїми словами. Я спершу коротко скажу, як його зрозумів, ти підтвердиш, і лише тоді піде в роботу. Аналіз іде за розшифровками розмов, а не за готовими оцінками."),
+        el("div",{class:"an-chat__chips"}, AN_CHIPS.map(t=>el("button",{class:"an-chip", type:"button", onclick:()=>{ chatTa.value=t; chatTa.focus(); }}, t)))));
+    }
+    msgs.forEach((m,i)=>{
+      if (m.r==="u"){ rows.push(el("div",{class:"an-msg an-msg--u"}, m.t)); return; }
+      const box = el("div",{class:"an-msg an-msg--a"});
+      if (m.plan){
+        const sel = planSel(m.plan), empty = sel.find(x=>!x.list.length);
+        box.append(el("div",{class:"an-msg__t"}, m.t || "Ось як я зрозумів запит."));
+        box.append(el("div",{class:"an-plan"}, sel.map((x,k)=>el("div",{class:"an-plan__r"},
+          el("b",{}, (sel.length>1 ? (k?"Б: ":"А: ") : "")+anWho(x.s.who)),
+          el("span",{class:"muted"}, " · "+anPeriodLabel(x.s)+" · "+anFmtLbl(x.p.fmt||"full")+(x.p.closedOnly?" · лише із закриттям":"")+" · розмов: "+x.list.length)))));
+        if (empty) box.append(el("div",{class:"an-note an-note--warn"}, "За цим фільтром у вибірці «"+anWho(empty.s.who)+"» немає розмов. Напиши, що змінити."));
+        else if (m.state==="run") box.append(el("div",{class:"muted small"}, "✓ Запущено. Звіт у історії ліворуч."));
+        else if (i===msgs.length-1) box.append(el("div",{class:"an-msg__b"},
+          el("button",{class:"btn btn-primary", type:"button", disabled:anDis(st.busy), onclick:()=>runPlan(m)}, st.busy ? "Створюю…" : "Так, запустити"),
+          el("button",{class:"btn btn-ghost", type:"button", onclick:()=>{ st.chat.push({r:"a", t:"Добре, напиши, що змінити: кого брати, скільки розмов, що шукати."}); paintChat(); chatTa.focus(); }}, "Ні, виправлю"),
+          el("span",{class:"muted xs"}, "до ≈ $"+planEst(sel).toFixed(2))));
+      } else {
+        box.append(el("div",{class:"an-msg__t"}, m.t));
+      }
+      rows.push(box);
+    });
+    if (st.thinking) rows.push(el("div",{class:"an-msg an-msg--a muted"}, "Думаю…"));
+    chatMsgs.replaceChildren(...rows);
+    chatSend.disabled = !!st.thinking;
+    try { chatMsgs.scrollTop = chatMsgs.scrollHeight; } catch(_){}
+  }
+  function planCtx(){   // діалог для planner (≤600 символів, свіже в кінці)
+    const lines = st.chat.slice(-8).map(m=> m.r==="u" ? "Адмін: "+m.t : "Помічник: "+(m.plan ? ("План: "+(m.t||"")) : m.t));
+    let t = lines.join("\n"); if (t.length>590) t = "…"+t.slice(-589);
+    return t;
+  }
+  async function sendChat(){
+    const text = chatTa.value.trim();
+    if (!text || st.thinking) return;
+    st.chat.push({ r:"u", t:text }); chatTa.value = ""; st.thinking = true; paintChat();
+    let timer = null;
+    const fin = (msg)=>{ st.thinking=false; if (timer) clearTimeout(timer); if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (msg) st.chat.push(msg); paintChat(); };
+    try {
+      const ref = await db.collection("analysisAsks").add({ status:"pending", reportId:"PLAN", requestedBy:me, ts:firebase.firestore.FieldValue.serverTimestamp(), question:planCtx() });
+      timer = setTimeout(()=>fin({ r:"a", t:"Сервер не відповів за 90 секунд. Спробуй ще раз." }), 90000);
+      planUnsub = ref.onSnapshot(sn=>{
+        const x = sn.data()||{};
+        if (x.status==="error") return fin({ r:"a", t:"Не вийшло: "+String(x.error||"помилка").slice(0,200) });
+        if (x.status!=="done") return;
+        const pl = (x.result||{}).plan||{};
+        if (pl.needClarify) return fin({ r:"a", t:pl.needClarify });
+        fin({ r:"a", t:pl.understood||"", plan:pl });
+      }, ()=>fin({ r:"a", t:"Не вдалося прочитати відповідь сервера." }));
+    } catch(e){ fin({ r:"a", t:"Не вдалося надіслати: "+((e&&e.message)||e).toString().slice(0,120) }); }
+  }
+  chatSend.addEventListener("click", sendChat);
+  chatTa.addEventListener("keydown", e=>{ if (e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); } });
   function paintHist(){
     if (!hist.length){ histHost.replaceChildren(el("div",{class:"muted small"},"Поки порожньо. Запусти перший аналіз.")); return; }
     histHost.replaceChildren(...hist.map(h=>{
@@ -3746,7 +3769,7 @@ function openAnalysisModal(openId){
     ov.classList.toggle("an-ov-rep", !!st.view);      // на телефоні: звіт відкривається окремим екраном з кнопкою «Назад»
     try { const w = ov.querySelector(".an-wrap"); if (w) w.scrollTop = 0; right.scrollTop = 0; } catch(_){}
     if (!st.view){
-      right.replaceChildren(el("div",{class:"an-empty"}, el("h3",{},"Обери звіт з історії"), el("p",{class:"muted"},"або налаштуй вибірку ліворуч і запусти новий аналіз.")));
+      right.replaceChildren(chatBox); paintChat(); right.scrollTop = 0;
       return;
     }
     if (!d){ right.replaceChildren(el("div",{class:"muted"},"Завантаження…")); return; }
@@ -3775,23 +3798,27 @@ function openAnalysisModal(openId){
       if (was && was!==st.doc.status && (st.doc.status==="done" || st.doc.status==="error")) loadHist();
     }, ()=>toast("Не вдалося прочитати звіт","err"));
   }
-  async function run(A,B,est){
+  async function runPlan(m){
     if (st.busy) return;
-    {   // підтвердження завжди: запуск платний
-      const lab = (k,st,arr)=>(k?"Вибірка B":"Вибірка A")+": "+anWho(st.who)+", "+anPeriodLabel(st)+" — "+Math.min(arr.length,AN_MAX_CALLS)+" розм.";
-      const txt = lab(0,st.A,A)+(st.B ? "\n"+lab(1,st.B,B) : "")+(st.mode==="best" ? "\nРежим: найкраща розмова (лише розмови з бронню чи закриттям, без балів)" : "")+"\nФормат: "+anFmtLbl(st.fmt)+"\nОцінка вартості: до ≈ $"+est.toFixed(2)+" (розмови, розібрані раніше, повторно не платяться).";
-      if (!(await confirmModal("Точно запустити аналіз?", txt, "Так, запустити"))) return;
+    const plan = m.plan, sel = planSel(plan);
+    if (!sel.length || sel.some(x=>!x.list.length)) return;
+    st.busy = true; paintChat();
+    const est = planEst(sel);
+    const samples = sel.map((x,i)=>({ label:"AB"[i], manager:x.s.who, managerName:anWho(x.s.who),
+      from: x.s.period==="all" ? "" : anIso(periodStart(x.s.period)), to: x.s.period==="all" ? "" : anIso(new Date()),
+      fmt:x.p.fmt||"full", last:x.p.limit||0, total:x.list.length, callIds:x.list.slice(0,AN_MAX_CALLS).map(c=>c.id) }));
+    let question;
+    if (plan.kind==="best") question = anBestQ(plan.criterion||"", sel[0].list.length, plan.topN||1);
+    else {
+      const names = sel.map(x=>anWho(x.s.who));
+      question = ("ЗАВДАННЯ: ВІЛЬНИЙ ЗАПИТ. "+(sel.length>1 ? "Порівняй вибірку A ("+names[0]+") і вибірку B ("+names[1]+"). " : "")
+        +"Запит адміна: "+(plan.task||plan.understood||"")+" Оцінюй САМ за змістом розмов (моменти з розшифровок), НЕ спирайся на готові бали й відсотки. Відповідай прямо: хто чи що сильніше, де конкретні провали, з прикладами.").slice(0,1000);
     }
-    st.busy = true; paintLeft();
-    const mk = (lb,s,calls)=>{ const r=anRange(s); return { label:lb, manager:s.who, managerName:anWho(s.who),
-      from: s.period==="all" ? "" : anIso(s.period==="custom" ? s.from : periodStart(s.period)), to: s.period==="all" ? "" : anIso(s.period==="custom" ? s.to : new Date()),
-      fmt:st.fmt, last:s.limit||0, total:calls.length, callIds:calls.slice(0,AN_MAX_CALLS).map(c=>c.id) }; };
-    const samples = [mk("A",st.A,A)].concat(st.B ? [mk("B",st.B,B)] : []);
     try {
       const ref = await db.collection("analysisReports").add({ status:"pending", requestedBy:me, ts:firebase.firestore.FieldValue.serverTimestamp(),
-        question: st.mode==="best" ? anBestQ(String(st.bq||"").trim().slice(0,300), A.length, st.topN) : String(st.question||"").trim().slice(0,1000), maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
-      st.busy = false; paintLeft(); openReport(ref.id); loadHist();
-    } catch(e){ st.busy = false; paintLeft(); toast("Не вдалося створити заявку: "+((e&&e.message)||e).toString().slice(0,120),"err"); }
+        question, maxNew:Math.min(300, samples.reduce((n,s)=>n+s.callIds.length,0)), estUsd:Math.round(est*10000)/10000, samples });
+      m.state = "run"; st.busy = false; paintChat(); openReport(ref.id); loadHist();
+    } catch(e){ st.busy = false; paintChat(); toast("Не вдалося створити заявку: "+((e&&e.message)||e).toString().slice(0,120),"err"); }
   }
 
   document.body.appendChild(ov); document.addEventListener("keydown", onKey, true);

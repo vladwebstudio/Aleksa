@@ -3584,12 +3584,12 @@ function anRenderTop(d, top){
   blocks.push(el("div",{class:"card"},
     el("div",{class:"an-lbl"}, "🏆 Топ-"+top+" найсильніших розмов"),
     el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:10px;"},
-      list.map((c,i)=>el("div",{style:"display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;"+(i===0?"border-color:var(--brand);background:var(--brand-soft);":""), onclick:()=>{ location.hash="#/calls/"+c.id; }},
+      list.map((c,i)=>el("a",{href:location.pathname+location.search+"#/calls/"+c.id, style:"display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;text-decoration:none;color:inherit;"+(i===0?"border-color:var(--brand);background:var(--brand-soft);":"")},
         el("div",{style:"font-size:18px;font-weight:700;min-width:26px;"}, String(i+1)),
         el("div",{style:"flex:1;min-width:0;"},
           el("div",{style:"font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"}, ttl(c)),
           el("div",{class:"muted xs"}, [who(c), when(c), anPayLabel(c)].filter(Boolean).join(" · "))),
-        el("button",{class:"btn btn-primary btn-sm", type:"button"}, "Відкрити"))))));
+        el("span",{class:"btn btn-primary btn-sm"}, "Відкрити"))))));
   if (!list.length) blocks.push(el("div",{class:"an-note an-note--warn"}, "Сайт не зміг розпізнати назви розмов у відповіді ШІ. Дивись текст нижче."));
   blocks.push(el("div",{class:"card an-ans"}, el("div",{class:"an-lbl"}, "Чому саме вони"),
     el("div",{class:"an-ans__t",style:"white-space:pre-line;"}, r.answer || r.headline || "Відповіді немає")));
@@ -3616,7 +3616,7 @@ function anRenderBest(d){
       el("div",{class:"an-lbl"},"🏆 Найкраща розмова"),
       el("div",{style:"font-size:20px;font-weight:700;margin:4px 0;"}, ttl(best)),
       el("div",{class:"muted small",style:"margin-bottom:12px;"}, [who(best), when(best), anPayLabel(best)].filter(Boolean).join(" · ")),
-      el("button",{class:"btn btn-primary", type:"button", onclick:()=>open(best)}, "Відкрити розмову")));
+      el("a",{class:"btn btn-primary", href:location.pathname+location.search+"#/calls/"+best.id, style:"text-decoration:none;"}, "Відкрити розмову")));
   } else {
     blocks.push(el("div",{class:"an-note an-note--warn"}, "ШІ не назвав розмову так, щоб сайт її розпізнав. Дивись відповідь нижче й список."));
   }

@@ -3735,9 +3735,13 @@ function openAnalysisModal(openId){
                     "Де менеджери найчастіше провалюють діагностику за останній місяць?"];
   function planSel(plan){
     return (plan.samples||[]).map(p=>{
-      const s = { who:p.manager||"all", period:p.period||"all", from:null, to:null, limit:0 };
+      const pd = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v||"")); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; };
+      const f0 = pd(p.from), t0 = pd(p.to);
+      const s = { who:p.manager||"all", period:(f0&&t0) ? "custom" : (p.period||"all"), from:f0, to:t0, limit:0 };
       let list = anSelect(s, p.fmt||"full");
-      if (p.closedOnly) list = list.filter(anBooked);
+      const res = p.result || (p.closedOnly ? "closed" : "any");
+      if (res==="closed") list = list.filter(anBooked);
+      else if (res==="notclosed") list = list.filter(c=>!anBooked(c));
       const cap = p.limit>0 ? p.limit : (plan.kind==="best" ? 40 : 60);
       return { s, p, list: list.slice(0, cap) };
     });
@@ -3760,7 +3764,7 @@ function openAnalysisModal(openId){
         box.append(el("div",{class:"an-msg__t"}, m.t || "Ось як я зрозумів запит."));
         box.append(el("div",{class:"an-plan"}, sel.map((x,k)=>el("div",{class:"an-plan__r"},
           el("b",{}, (sel.length>1 ? (k?"Б: ":"А: ") : "")+anWho(x.s.who)),
-          el("span",{class:"muted"}, " · "+anPeriodLabel(x.s)+" · "+anFmtLbl(x.p.fmt||"full")+(x.p.closedOnly?" · лише із закриттям":"")+" · розмов: "+x.list.length)))));
+          el("span",{class:"muted"}, " · "+anPeriodLabel(x.s)+" · "+anFmtLbl(x.p.fmt||"full")+((x.p.result||(x.p.closedOnly?"closed":"any"))==="closed" ? " · лише із закриттям" : (x.p.result==="notclosed" ? " · закриття не вдалося" : ""))+" · розмов: "+x.list.length)))));
         if (empty) box.append(el("div",{class:"an-note an-note--warn"}, "За цим фільтром у вибірці «"+anWho(empty.s.who)+"» немає розмов. Напиши, що змінити."));
         else if (m.state==="run") box.append(el("div",{class:"muted small"}, "✓ Запущено. Звіт у історії ліворуч."));
         else if (i===msgs.length-1) box.append(el("div",{class:"an-msg__b"},
@@ -3902,13 +3906,14 @@ function openAnalysisModal(openId){
     st.busy = true; paintChat();
     const est = planEst(sel);
     const samples = sel.map((x,i)=>({ label:"AB"[i], manager:x.s.who, managerName:anWho(x.s.who),
-      from: x.s.period==="all" ? "" : anIso(periodStart(x.s.period)), to: x.s.period==="all" ? "" : anIso(new Date()),
+      from: x.s.period==="custom" ? anIso(x.s.from) : (x.s.period==="all" ? "" : anIso(periodStart(x.s.period))), to: x.s.period==="custom" ? anIso(x.s.to) : (x.s.period==="all" ? "" : anIso(new Date())),
       fmt:x.p.fmt||"full", last:x.p.limit||0, total:x.list.length, callIds:x.list.slice(0,AN_MAX_CALLS).map(c=>c.id) }));
     let question;
     if (plan.kind==="best") question = anBestQ(plan.criterion||"", sel[0].list.length, plan.topN||1);
     else {
       const names = sel.map(x=>anWho(x.s.who));
       question = ("ЗАВДАННЯ: ВІЛЬНИЙ ЗАПИТ. "+(sel.length>1 ? "Порівняй вибірку A ("+names[0]+") і вибірку B ("+names[1]+"). " : "")
+        +(sel.some(x=>x.p.result==="notclosed") ? "У вибірці розмови, де закриття БУЛО, але клієнт не вніс ні броні, ні оплати (невдалі закриття). Знайди, чому не закрилися. " : "")
         +"Запит адміна: "+(plan.task||plan.understood||"")+" Оцінюй САМ за змістом розмов (моменти з розшифровок), НЕ спирайся на готові бали й відсотки. Відповідай прямо: хто чи що сильніше, де конкретні провали, з прикладами.").slice(0,1000);
     }
     const who2 = sel.map(x=>anWho(x.s.who));

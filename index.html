@@ -3634,6 +3634,30 @@ function anRenderBest(d){
   if (money) blocks.push(el("div",{class:"muted xs"}, money));
   return el("div",{class:"an-report"}, blocks);
 }
+// Розмови, названі у відповіді ШІ (за порядком згадки): нумерований список-посилання. Для вільних запитів («5 найслабших…»)
+function anMentionCard(d, label, max){
+  const r = d.result||{}, byId = new Map(callsAll().map(c=>[c.id,c]));
+  const ids = new Set(); (d.samples||[]).forEach(sm=>(sm.callIds||[]).forEach(id=>ids.add(id)));
+  const calls = [...ids].map(id=>byId.get(id)).filter(Boolean);
+  const ttl = c => String(c.client||c.title||c.id);
+  const txt = String((r.headline||"")+"\n"+(r.answer||"")).toLowerCase();
+  const found = [];
+  calls.forEach(c=>{ const t = ttl(c).toLowerCase().trim(); if (t.length<3) return; const i = txt.indexOf(t); if (i>=0) found.push({c, i}); });
+  found.sort((a,b)=>a.i-b.i);
+  const list = found.slice(0, max||10).map(x=>x.c);
+  if (list.length<2) return null;
+  const when = c => { const t=new Date(c.startedAt); return isNaN(t) ? "" : t.toLocaleDateString("uk-UA"); };
+  const who = c => (userByEmail(String(c.managerEmail||"").toLowerCase()).name) || c.managerEmail || "";
+  return el("div",{class:"card"},
+    el("div",{class:"an-lbl"}, label),
+    el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:10px;"},
+      list.map((c,i)=>el("a",{href:location.pathname+location.search+"#/calls/"+c.id, style:"display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;text-decoration:none;color:inherit;"},
+        el("div",{style:"font-size:18px;font-weight:700;min-width:26px;"}, String(i+1)),
+        el("div",{style:"flex:1;min-width:0;"},
+          el("div",{style:"font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"}, ttl(c)),
+          el("div",{class:"muted xs"}, [who(c), when(c), anPayLabel(c)].filter(Boolean).join(" · "))),
+        el("span",{class:"btn btn-primary btn-sm"}, "Відкрити")))));
+}
 function anRenderReport(d){
   if (String(d.question||"").indexOf("ЗАВДАННЯ:")===0 && String(d.question||"").indexOf("ЗАВДАННЯ: ВІЛЬНИЙ")!==0) return anRenderBest(d);
   const r = d.result||{}, st = r.stats||{}, hasB = !!st.B, m = r.meta||{}, ss = d.samples||[];
@@ -3644,8 +3668,14 @@ function anRenderReport(d){
   blocks.push(el("div",{class:"an-smps"+(hasB?"":" an-smps--1")}, ss.map((s,i)=>anSmpCard(s,i,i?st.B:st.A))));
   blocks.push(el("div",{},
     el("h2",{class:"an-h"}, r.headline || "Звіт"),
-    d.question ? el("div",{class:"an-q"}, el("span",{class:"an-q__l"},"Питання"), " "+d.question) : null));
-  if (r.answer) blocks.push(el("div",{class:"card an-ans"}, el("div",{class:"an-lbl"},"Відповідь"), el("div",{class:"an-ans__t"}, r.answer)));
+    d.question ? el("div",{class:"an-q"}, el("span",{class:"an-q__l"},"Питання"), " "+(String(d.question).indexOf("ЗАВДАННЯ: ВІЛЬНИЙ")===0 ? (((String(d.question).match(/Запит адміна:\s*(.*?)\s*Оцінюй САМ/s)||[])[1]) || anTitleOf(d.question)) : d.question)) : null));
+  if (r.answer){
+    const _qa = (String(d.question||"").match(/Запит адміна:\s*(.*?)\s*Оцінюй САМ/s)||[])[1] || "";
+    const _weak = /найслабш|слабк|провал|гірш/i.test(_qa), _strong = /найсильн|найкращ|кращ/i.test(_qa);
+    const _ml = (ss.length===1) ? anMentionCard(d, _weak ? "📉 Найслабші розмови (за порядком у відповіді)" : _strong ? "🏆 Найсильніші розмови (за порядком у відповіді)" : "Розмови, які розібрано у відповіді", 10) : null;
+    if (_ml) blocks.push(_ml);
+    blocks.push(el("div",{class:"card an-ans"}, el("div",{class:"an-lbl"},"Відповідь"), el("div",{class:"an-ans__t"}, r.answer)));
+  }
   const kpi = (lbl, fn)=>el("div",{class:"an-kpi"}, el("div",{class:"an-lbl"}, lbl),
     el("div",{class:"an-kpi__r"}, el("div",{class:"an-v an-v--a"}, el("b",{}, String(fn(st.A))), el("small",{}, nm.A)),
       hasB ? el("div",{class:"an-v an-v--b"}, el("b",{}, String(fn(st.B))), el("small",{}, nm.B)) : null));

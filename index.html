@@ -3642,7 +3642,12 @@ function anMentionCard(d, label, max){
   const ttl = c => String(c.client||c.title||c.id);
   const txt = String((r.headline||"")+"\n"+(r.answer||"")).toLowerCase();
   const found = [];
-  calls.forEach(c=>{ const t = ttl(c).toLowerCase().trim(); if (t.length<3) return; const i = txt.indexOf(t); if (i>=0) found.push({c, i}); });
+  const keys = c => { const t = String(c.title||""), h = (t.match(/@[\w.]+/)||[])[0];
+    const noDate = t.replace(/\b\d{1,2}\.\d{1,2}(\.\d{2,4})?\b/g,"").replace(/\b(ДОЖИМ|дожим)\b/g,"").replace(/\s+/g," ").trim();
+    return [c.client, h, noDate, t].map(x=>String(x||"").toLowerCase().trim()).filter(x=>x.length>=3); };
+  const seen = new Set();
+  calls.forEach(c=>{ let best = -1; for (const k of keys(c)){ const i = txt.indexOf(k); if (i>=0){ best = i; break; } }
+    if (best<0) return; const key = keys(c)[0]; if (seen.has(key)) return; seen.add(key); found.push({c, i:best}); });
   found.sort((a,b)=>a.i-b.i);
   const list = found.slice(0, max||10).map(x=>x.c);
   if (list.length<2) return null;

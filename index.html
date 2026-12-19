@@ -994,7 +994,16 @@ input.an-range{width:100%;accent-color:var(--brand);margin:0;cursor:pointer}
 .an-back{display:none;align-items:center;justify-content:center;flex:0 0 auto;width:auto;white-space:nowrap;height:34px;padding:0 14px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;flex-shrink:0}
 @media(max-width:700px){.an-overlay{padding:0}.an-overlay .cv-modal{border-radius:0;height:100dvh}.an-overlay .cv-modal__header{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;grid-template-columns:none;padding:10px 12px;gap:8px;position:sticky;top:0;z-index:5}.an-overlay .an-back{width:auto;flex:0 0 auto}.an-overlay .cv-modal__sub{display:none}.an-overlay .cv-modal__title{font-size:16px}.an-ov-rep .an-back{display:inline-flex}.an-overlay{overscroll-behavior:contain}.an-overlay .cv-modal{display:flex;flex-direction:column;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;overflow:hidden}.an-overlay .an-wrap{flex:1 1 0;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;align-content:start}.an-wrap{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.an-ta{font-size:16px}.an-report .card.an-ask{height:72vh;height:72dvh;min-height:380px;overflow:hidden;padding:12px}.an-ask>.an-ask__list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:auto}.an-ask__sub,.an-ask__h{display:none}.an-ask__comp{margin-top:6px;padding-top:8px}.an-ask__row .an-ta{min-height:44px}.an-ask__row{margin-top:0}.an-overlay .cv-modal__header>div{flex:1 1 auto;min-width:0}.an-overlay .cv-modal__header .cv-modal__close{margin-left:auto}.an-ov-rep .an-left{display:none}.an-overlay:not(.an-ov-rep) .an-right{display:none}.an-wrap{overflow:auto}}
 @media(max-width:700px){.an-wrap{grid-template-columns:minmax(0,1fr)}.an-right{min-width:0;padding:14px 12px}.an-smps{grid-template-columns:1fr}.an-kpis{grid-template-columns:1fr 1fr}.an-report,.an-report>*{min-width:0;max-width:100%;box-sizing:border-box}.an-report .card{overflow-x:auto}.an-report .card.an-ask{overflow:hidden}.an-ask__row{flex-wrap:nowrap;align-items:flex-end;gap:8px}.an-ask__row .an-ta{flex:1 1 auto;min-width:0;min-height:42px;height:42px;padding:9px 12px}.an-ask__row .btn{width:auto;flex:0 0 auto;height:42px;padding:0 14px}.an-ask__chips .an-chip{white-space:normal;text-align:left}.an-aq__v,.an-aq__a,.an-pt__b,.an-ans__t,.an-fd__b,.an-h{overflow-wrap:anywhere}}
-@media(max-width:700px){.an-overlay.an-ov-chat .an-left{display:none}.an-overlay.an-ov-chat .an-right{display:block}.an-overlay.an-ov-chat .an-back{display:inline-flex}}
+@media(max-width:700px){
+.an-overlay.an-ov-chat .an-left{display:none}
+.an-overlay.an-ov-chat .an-back{display:inline-flex}
+.an-overlay.an-ov-chat .an-wrap{display:flex;flex-direction:column;overflow:hidden}
+.an-overlay.an-ov-chat .an-right{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:12px 12px 0}
+.an-overlay.an-ov-chat .an-chat{flex:1 1 auto;min-height:0;height:auto}
+.an-overlay.an-ov-chat .an-chat__msgs{padding-bottom:8px}
+.an-overlay.an-ov-chat .an-chat__in{padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.an-overlay .an-chat__ta{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -3756,14 +3765,22 @@ function openAnalysisModal(openId){
   const ov = el("div",{class:"cv-overlay an-overlay"},
     el("div",{class:"cv-modal"},
       el("div",{class:"cv-modal__header"},
-        el("button",{class:"an-back", type:"button", onclick:()=>{ ov.classList.remove("an-ov-chat"); openReport(null); }}, "← Назад"),
+        el("button",{class:"an-back", type:"button", onclick:()=>{ ov.classList.remove("an-ov-chat"); fitVV(); openReport(null); }}, "← Назад"),
         el("div",{style:"display:flex;align-items:center;gap:10px;flex:1;min-width:0;"}, ICONS.brain(),
           el("div",{}, el("h2",{class:"cv-modal__title"},"Аналіз"), el("div",{class:"cv-modal__sub"},"Напиши, що проаналізувати, і ШІ розбере розмови за розшифровками"))),
         el("button",{class:"cv-modal__close", type:"button", title:"Закрити", onclick:()=>close()}, ICONS.x())),
       (wrapEl = el("div",{class:"an-wrap"}, left, rzEl = el("div",{class:"an-rz", title:"Потягни, щоб змінити ширину"}), right, el("button",{class:"an-open", type:"button", title:"Показати історію", onclick:()=>setLeft(true)}, el("span",{class:"an-open__i"},"›"))))));
+  // Телефон: екран чату підлаштовується під видиму область (клавіатура відкрита/закрита), поле вводу завжди внизу
+  const __vv = window.visualViewport;
+  function fitVV(){
+    const m = ov.querySelector(".cv-modal"); if (!m) return;
+    if (__vv && ov.classList.contains("an-ov-chat") && matchMedia("(max-width:700px)").matches){ m.style.height = Math.round(__vv.height)+"px"; try { window.scrollTo(0,0); ov.scrollTop = 0; } catch(_){} }
+    else m.style.height = "";
+  }
+  if (__vv){ __vv.addEventListener("resize", fitVV); __vv.addEventListener("scroll", fitVV); }
   const __bodyOv = document.body.style.overflow; document.body.style.overflow = "hidden";     // сторінка позаду не прокручується
   const onKey = e => { if (e.key==="Escape" && !document.querySelector(".modal-bg")) close(); };
-  function close(){ document.body.style.overflow = __bodyOv; if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
+  function close(){ document.body.style.overflow = __bodyOv; if (__vv){ __vv.removeEventListener("resize", fitVV); __vv.removeEventListener("scroll", fitVV); } if (unsub){ try{unsub();}catch(_){} unsub=null; } if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } if (__anAskUnsub){ try{__anAskUnsub();}catch(_){} __anAskUnsub=null; } document.removeEventListener("keydown", onKey, true); ov.remove(); }
 
   function prevPeriodOf(s){
     if (!s.period || s.period==="all") return null;
@@ -3775,14 +3792,14 @@ function openAnalysisModal(openId){
   }
   function paintLeft(){
     left.replaceChildren(
-      el("div",{class:"an-left__top"}, el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); ov.classList.add("an-ov-chat"); try { right.scrollTop = 0; if (matchMedia("(max-width:700px)").matches) setTimeout(()=>{ try { chatTa.focus(); } catch(_){ } }, 80); } catch(_){ } }}, "+ Новий чат"),
+      el("div",{class:"an-left__top"}, el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); ov.classList.add("an-ov-chat"); fitVV(); }}, "+ Новий чат"),
         el("button",{class:"an-fold", type:"button", title:"Сховати історію", onclick:()=>setLeft(false)}, "‹")),
       el("div",{class:"an-lbl"},"Історія"), histHost);
     paintHist();
   }
   // ---------- чат: адмін пише, що треба; ШІ коротко повторює, як зрозумів; після «Так» іде аналіз ----------
   const chatMsgs = el("div",{class:"an-chat__msgs"});
-  const chatTa = el("textarea",{class:"an-ta an-chat__ta", rows:"1", maxlength:"500", placeholder:"Напиши, що проаналізувати…"});
+  const chatTa = el("textarea",{class:"an-ta an-chat__ta", rows:"1", maxlength:"500", placeholder:(matchMedia("(max-width:700px)").matches ? "Що проаналізувати?" : "Напиши, що проаналізувати…")});
   const chatSend = el("button",{class:"btn btn-primary", type:"button"}, "Надіслати");
   const chatBox = el("div",{class:"an-chat"}, chatMsgs, el("div",{class:"an-chat__in"}, chatTa, chatSend));
   const AN_CHIPS = ["Порівняй 5 останніх повних діагностик Влада і Ані: що в неї краще і де в мене провали",
@@ -3942,7 +3959,7 @@ function openAnalysisModal(openId){
       el("button",{class:"an-icobtn", type:"button", title:"Копіювати посилання на звіт", onclick:()=>anCopyLink(d.id)}, ICONS.copy())), anRenderReport(d));
   }
   function openReport(id){
-    if (id) ov.classList.remove("an-ov-chat");
+    if (id){ ov.classList.remove("an-ov-chat"); fitVV(); }
     if (unsub){ try{unsub();}catch(_){} unsub=null; }
     st.view = id; st.doc = null; paintHist(); paintRight();
     if (!id) return;

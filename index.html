@@ -1747,7 +1747,7 @@ function v2Summary(d, jump, tcl, scoreRingFn){
   const v = d.v2 || {}; const why = v.why || {};
   const GRP = [["yes","Було","var(--success)","var(--success-soft)"],["partial","Частково","var(--warn)","var(--warn-soft, #fff4d6)"],["no","Не було","var(--danger)","var(--danger-soft)"]];
   const checks = v.checks || [];
-  const chip = (x, col, bg, withNote) => el("span",{style:"display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;font-size:13px;line-height:1.4;border:1px solid "+col+";background:"+bg+";"},
+  const chip = (x, col, bg, withNote) => el("span",{style:(withNote && x.note ? "display:block;margin:0 0 8px;padding:8px 12px;border-radius:12px;" : "display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;")+"font-size:13px;line-height:1.45;border:1px solid "+col+";background:"+bg+";"},
     el("b",{}, x.label), (withNote && x.note) ? el("span",{class:"muted",style:"font-weight:400;"}, " · ", ...tcl(x.note)) : null);
   const add = v.add || [];
   const addItem = (x,i) => el("div",{style:"margin:0 0 12px;"},

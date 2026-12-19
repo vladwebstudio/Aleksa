@@ -3775,7 +3775,7 @@ function openAnalysisModal(openId){
   }
   function paintLeft(){
     left.replaceChildren(
-      el("div",{class:"an-left__top"}, el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); }}, "+ Новий чат"),
+      el("div",{class:"an-left__top"}, el("button",{class:"btn btn-primary", type:"button", onclick:()=>{ st.chat=[]; st.thinking=false; if (planUnsub){ try{planUnsub();}catch(_){} planUnsub=null; } openReport(null); paintChat(); if (matchMedia("(max-width:900px)").matches) setTimeout(()=>{ try { right.scrollIntoView({behavior:"smooth",block:"start"}); } catch(_){ } }, 60); }}, "+ Новий чат"),
         el("button",{class:"an-fold", type:"button", title:"Сховати історію", onclick:()=>setLeft(false)}, "‹")),
       el("div",{class:"an-lbl"},"Історія"), histHost);
     paintHist();

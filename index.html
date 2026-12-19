@@ -2908,7 +2908,7 @@ function saveCallsFilters(){
     from:callsState.from?callsState.from.getTime():null, to:callsState.to?callsState.to.getTime():null })); }catch(_){}
 }
 function resetCallsFilters(){
-  const r = defaultCallsRange(); callsState.manager="all"; callsState.from=r.from; callsState.to=r.to;
+  const r = defaultCallsRange(); callsState.manager="all"; callsState.from=r.from; callsState.to=r.to; callsState.search="";
   try{ localStorage.removeItem(_cfKey()); }catch(_){}
 }
 let _cfRestored = false;
@@ -2958,8 +2958,7 @@ function renderCalls(root){
     if (callsState.tab==="admin_calls"){ renderAdminCallsView(root, tabs); return; }
   }
   const search = el("input",{type:"text",placeholder:"Пошук за клієнтом...",class:"input input--search",value:callsState.search,
-    oninput:(e)=>{ callsState.search = e.target.value.toLowerCase(); updateList(); }});
-  const searchBoxEl = searchBox(search, ()=>{ callsState.search=""; updateList(); });
+    oninput:(e)=>{ callsState.search = e.target.value.toLowerCase(); syncReset(); updateList(); }});
 
   // Фільтр за менеджером: усі менеджери або конкретний (для менеджера теж)
   const mgrOptions = [{ value:"all", label:"Усі менеджери", name:"Усі менеджери", photoURL:null }].concat(
@@ -2982,10 +2981,10 @@ function renderCalls(root){
     onChange: ({start,end}) => { callsState.from=start; callsState.to=end; saveCallsFilters(); syncReset(); updateList(); } });
 
   // ✕ — скинути фільтри: усі менеджери + поточний місяць (видно лише коли фільтри змінені)
-  const resetBtn = el("button",{class:"btn btn-ghost filters__reset", type:"button", title:"Скинути: усі менеджери, цей місяць", "aria-label":"Скинути фільтри", onclick:()=>{ resetCallsFilters(); renderCalls(root); }}, "✕");
+  const resetBtn = el("button",{class:"btn btn-ghost filters__reset", type:"button", title:"Скинути все: пошук, менеджер, дата", "aria-label":"Скинути фільтри", onclick:()=>{ resetCallsFilters(); renderCalls(root); }}, "✕");
   function isDefaultFilters(){
     const r = defaultCallsRange();
-    return callsState.manager==="all" && callsState.from && callsState.to && sameDay(callsState.from, r.from) && sameDay(callsState.to, r.to);
+    return !callsState.search && callsState.manager==="all" && callsState.from && callsState.to && sameDay(callsState.from, r.from) && sameDay(callsState.to, r.to);
   }
   function syncReset(){ resetBtn.style.display = isDefaultFilters() ? "none" : ""; }
   syncReset();
@@ -3090,7 +3089,7 @@ function renderCalls(root){
       el("h1",{class:"page-title"},"Розмови"),
       addBtn),
     el("div",{style:"margin-bottom:var(--s-4);"}, tabs),
-    el("div",{class:"filters"}, searchBoxEl, mgrDD, dateDD, resetBtn),
+    el("div",{class:"filters"}, search, mgrDD, dateDD, resetBtn),
     listWrap
   );
   updateList();
